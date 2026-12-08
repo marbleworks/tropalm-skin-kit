@@ -1,17 +1,17 @@
-"""Tropalm's body check, in Python: what a body a person wears does not give the game.
+"""Tropalm's skin check, in Python: what a skin a person wears does not give the game.
 
-    python -I check.py <body.json> [--profile body-profile.json] [--json]
+    python -I check.py <skin.json> [--profile skin-profile.json] [--json]
 
-The same rules, parts, clips and lines as the game's own check (Tropalm.Render's BodyCheck),
-read against the profile the game wrote from its code (body-profile.json): the clips the game
+The same rules, parts, clips and lines as the game's own check (Tropalm.Render's SkinCheck),
+read against the profile the game wrote from its code (skin-profile.json): the clips the game
 asks for by name, their lengths where the world times them, and, as notes that find nothing
 wrong, the food at the mouth when eating and drinking, an idle that does no more than breathe,
 what first person shows of what the body holds and of what holds it, against the standard
-body's, and an arrow drawn far off where the body looks (a line of the card too). Only a clip the game asks for missing is a fault: the body stands still where it should
-eat or swing. A clip the game first asked for in a profile version later than the one the body
-says it was made against (extensions.tropalm.profile on the model) is told in a note instead,
-and a body that says none is judged at the profile's own version. A clip whose length is not the world's is a warning. Everything else is a note,
-and a body is never refused.
+body's, and an arrow drawn far off where the body looks (a line of the card too). Only a skin
+that does not work is a fault: one past a limit, which the game draws as the standard skin. A
+clip the game asks for missing is a warning, whatever profile version the skin says it was made
+against: that motion does not play. A clip whose length is not the world's is a warning.
+Everything else is a note, and a skin is never refused.
 
 The posing is the game's animator's: the base clip whole, a one-shot laid over it for each of
 rot, pos, scale and visible it keys, the look while holding added at the pitch (each Euler angle
@@ -41,11 +41,11 @@ from cuboidy.geometry.voxel_row import AIR  # noqa: E402
 from cuboidy.model import CuboidyModel, Placement  # noqa: E402
 from cuboidy.rig_transform import Quat, quat_rotate_vec3  # noqa: E402
 
-PROFILE = os.path.join(HERE, "body-profile.json")
+PROFILE = os.path.join(HERE, "skin-profile.json")
 KIT = os.path.join(HERE, "kit.json")
 
 # The check's own document: raised when a field changes meaning or goes (the game's
-# BodyCommand.CheckVersion).
+# SkinCommand.CheckVersion).
 CHECK_VERSION = 1
 
 HOLD_SUFFIX = "_hold"
@@ -126,8 +126,8 @@ class Rules:
         fp = profile["firstPerson"]
         self.hand_sockets = list(fp["handSockets"])
         self.look_pitches = [f32(p) for p in fp["lookPitches"]]
-        self.standard_in_view = [f32(p) for p in fp["standardBody"]["gripInViewAt"]]
-        self.standard_nearest = fp["standardBody"]["nearestGrip"]
+        self.standard_in_view = [f32(p) for p in fp["standardSkin"]["gripInViewAt"]]
+        self.standard_nearest = fp["standardSkin"]["nearestGrip"]
         cam = profile["cameras"]["first-person"]
         self.view_tall = cam["verticalFov"]
         self.view_aspect = 16.0 / 9.0 if abs(cam["aspect"] - 16.0 / 9.0) < 1e-4 else cam["aspect"]
@@ -174,7 +174,7 @@ class Rules:
         self.max_head_pitch = 48
 
     def required(self, hand: bool) -> List[Tuple[str, Mapping]]:
-        """The clips the game asks every body for, then the ones it asks of a body with a hand."""
+        """The clips the game asks every skin for, then the ones it asks of a skin with a hand."""
         out = [(n, c) for n, c in self.clips.items() if c["required"] == "always"]
         if hand:
             out += [(n, c) for n, c in self.clips.items() if c["required"] == "with " + self.hand]
@@ -206,7 +206,7 @@ LAYER_WORDS = {
 # --- the body ------------------------------------------------------------------------------
 
 def load_body(path: str) -> CuboidyModel:
-    """One file, as the game reads a body a person brought: the manifest alone, nothing beside it.
+    """One file, as the game reads a skin a person brought: the manifest alone, nothing beside it.
     A package folder (or its cuboidy.json) is read with the files it names."""
     if os.path.isdir(path):
         r = CuboidyModel.load(path)
@@ -231,7 +231,7 @@ def name_of(path: str) -> str:
 
 
 class Body:
-    """A body and the game's ways of reading it."""
+    """A skin and the game's ways of reading it."""
 
     def __init__(self, model: CuboidyModel, rules: Rules):
         self.model = model
@@ -335,12 +335,6 @@ class Body:
                     problem(part.name, field, value, None)
         return first_person, steps, problems, profile, hangs
 
-    def made_against(self) -> int:
-        """The profile version the body is judged at: the one it says it was made against, or,
-        where it says none, the profile's own."""
-        said = self.extensions()[3]
-        return said if said is not None else self.rules.version
-
     def first_person_of(self) -> List[str]:
         """What first person draws of the body: the parts it marks, or, with none, its holders."""
         marked = self.extensions()[0]
@@ -364,7 +358,7 @@ class Body:
 
     def turns_arm_with_look(self) -> bool:
         """Whether the game turns arm-r with the look: hand-r hangs under it and neither look clip
-        keys a part from hand-r's part up to the root (a body without hand-r: yes)."""
+        keys a part from hand-r's part up to the root (a skin without hand-r: yes)."""
         hand = self.sockets.get(self.rules.hand)
         if hand is None:
             return True
@@ -637,7 +631,7 @@ def _inside(placed: Placement, size, point: Vec3, margin: float) -> bool:
 def hang_notes(body: Body) -> List[str]:
     """What the body says of its hanging parts that the game cannot do as said (rules 3.3): a part
     that hangs from nothing, a clear naming no other part, and a part starting inside what it keeps
-    clear of (the game's BodyCheck.HangNotes)."""
+    clear of (the game's SkinCheck.HangNotes)."""
     hangs = body.extensions()[4]
     if not hangs:
         return []
@@ -781,7 +775,7 @@ def first_person_notes(body: Body, sights: List[Sight]) -> List[str]:
     level = next(s for s in sights if s.pitch == 0.0)
     if not level.in_view:
         notes.append(f"first person (rules 4): looking level, the grip in \"{clip}\" is out of the frame "
-                     f"({level.out()}); the standard body's is in its lower right")
+                     f"({level.out()}); the standard skin's is in its lower right")
 
     lost = [s for s in sights if s.pitch != 0.0 and not s.in_view and s.pitch in rules.standard_in_view]
     if lost:
@@ -791,22 +785,22 @@ def first_person_notes(body: Body, sights: List[Sight]) -> List[str]:
                     f"of the {number(rules.max_shoulder, 0)} degrees up it turns the shoulder by"
                     if room[1] < rules.max_shoulder else "")
         else:
-            tail = "; this body's \"look_hold\" (or \"look\") carries it"
+            tail = "; this skin's \"look_hold\" (or \"look\") carries it"
         notes.append("first person (rules 4): the grip is out of the frame looking "
                      + ", ".join(f"{pitch_words(s.pitch)} ({s.out()})" for s in lost)
-                     + "; the standard body's is in it at " + ", ".join(pitch_words(p) for p in rules.standard_in_view)
+                     + "; the standard skin's is in it at " + ", ".join(pitch_words(p) for p in rules.standard_in_view)
                      + " (degrees, up positive)" + tail)
 
     nearest = sorted((s for s in sights if s.pitch in rules.standard_in_view), key=lambda s: s.distance)[0]
     if nearest.distance < rules.standard_nearest - 0.05:
         notes.append(f"first person (rules 4): looking {pitch_words(nearest.pitch)} the grip comes "
-                     f"{number(nearest.distance, 1)} voxels from the eye, nearer than the standard body's "
+                     f"{number(nearest.distance, 1)} voxels from the eye, nearer than the standard skin's "
                      f"{number(rules.standard_nearest, 1)}, so what is held fills more of the view")
 
     if not holder_in_view(body):
         notes.append("first person (rules 4): holding something and looking level, nothing of what holds it ("
                      + ", ".join(body.first_person_of()) + ", and what hangs under it) is in the frame; "
-                     "the standard body's forearm is in its lower right")
+                     "the standard skin's forearm is in its lower right")
     return notes
 
 
@@ -828,20 +822,12 @@ def finding(severity: str, rule: str, part: Optional[str], clip: Optional[str], 
             "expected": expected, "change": change, "section": section, "line": line}
 
 
-def clips_rule(body: Body, hand: bool, into: List[Dict], notes: List[str]) -> None:
-    """A clip the game asks for missing is a fault, unless the game first asked for it in a profile
-    version later than the one the body was made against: then it is told in a note."""
-    made = body.made_against()
+def clips_rule(body: Body, hand: bool, into: List[Dict]) -> None:
+    """A clip the game asks for missing is a warning, whatever version the skin says."""
     for name, clip in body.rules.required(hand):
         if body.has(name):
             continue
-        since = clip["requiredSince"]
-        if since > made:
-            notes.append(f"new in this game (body profile {since}): \"{name}\", {LAYER_WORDS[clip['layer']]}; "
-                         f"this body was made against profile {made}, so it is no fault: until it has one, "
-                         f"{clip['without']} (rules 5)")
-            continue
-        into.append(finding("fault", "required-clip", None, name, None,
+        into.append(finding("warning", "required-clip", None, name, None,
                             "missing: " + clip["without"],
                             f"a clip named \"{name}\", {LAYER_WORDS[clip['layer']]}",
                             f"add the clip \"{name}\"", "5", body.rules))
@@ -965,7 +951,7 @@ def mouth_rule(body: Body, notes: List[str], bites: List[Dict]) -> None:
                      + " and ".join(change))
 
 
-# Where a turn in idle is seen, as the game's note says it (BodyCheck.IdleTurnInPlay).
+# Where a turn in idle is seen, as the game's note says it (SkinCheck.IdleTurnInPlay).
 IDLE_TURN_IN_PLAY = "the look is added to it, so in play the turn shows as it does in the preview"
 
 
@@ -1004,7 +990,7 @@ def idle_rule(body: Body, notes: List[str]) -> Optional[Dict]:
 def drawn_arrow(body: Body) -> Optional[Dict]:
     """Where the arrow on the string points at full draw, in the body's frame looking level: the
     bow on its seat, or else on the hand socket, the body in the carry with its draw laid over it
-    (the game's BodyCheck.DrawnArrowOf). None for a body that holds the bow floating."""
+    (the game's SkinCheck.DrawnArrowOf). None for a skin that holds the bow floating."""
     rules = body.rules
     pose = body.pose_of(body.playable(rules.arrow_base), 0.0, rules.arrow_clip, rules.arrow_at, 0.0)
     if any(name == rules.arrow_seat for name, _ in body.parts):
@@ -1042,17 +1028,17 @@ def arrow_note(body: Body, arrow: Mapping) -> str:
     fix = f"forward, in \"{clip}\" {turn}" if body.has(clip) else f"forward, add \"{clip}\" and in it {turn}"
     return (f"the drawn arrow (rules 5): at full draw (\"{clip}\" at {number(arrow['time'], 2)} s, the bow on "
             f"{arrow['holder']}, looking level) the arrow on the string points {number(arrow['off'], 0)} degrees "
-            f"{toward} where the body looks, where the standard body's points where it looks; to bring it " + fix)
+            f"{toward} where the body looks, where the standard skin's points where it looks; to bring it " + fix)
 
 
 def phrases_of(findings: List[Dict]) -> List[Dict]:
     def key(name: str) -> str:
-        return "ui.agents.body_check." + name
+        return "ui.agents.skin_check." + name
 
     def clip_keys(rule: str) -> List[str]:
-        return ["ui.agents.body_check.clip." + f["clip"] for f in findings if f["rule"] == rule]
+        return ["ui.agents.skin_check.clip." + f["clip"] for f in findings if f["rule"] == rule]
     out = []
-    for rule, name, severity in (("required-clip", "missing_clips", "fault"), ("clip-length", "clip_length", "warning")):
+    for rule, name, severity in (("required-clip", "missing_clips", "warning"), ("clip-length", "clip_length", "warning")):
         args = clip_keys(rule)
         if args:
             out.append({"severity": severity, "key": key(name), "args": args})
@@ -1064,7 +1050,7 @@ def phrases_of(findings: List[Dict]) -> List[Dict]:
 
 
 def limits_of(model: CuboidyModel, rules: Rules) -> Dict:
-    """The body's faces, parts, chain and reach (the game's BodyLimits.Of)."""
+    """The body's faces, parts, chain and reach (the game's SkinLimits.Of)."""
     depth, parents = _chains(model.manifest.parts)
     faces = sum(_faces_of(r) for r in model.project.parts.values())
     reach = _sampled_reach(model, rules)
@@ -1208,7 +1194,7 @@ def _furthest(model: CuboidyModel, placed) -> float:
 def _sampled_reach(model: CuboidyModel, rules: Rules) -> Optional[float]:
     """The furthest any corner of any part is from the feet, at rest and in every clip at every
     instant it keys and the profile's `between` instants between each two (the game's
-    BodyLimits.SampledReach); None for a body past the parts limit or too large to sample."""
+    SkinLimits.SampledReach); None for a skin past the parts limit or too large to sample."""
     if len(model.manifest.parts) > rules.max_parts or _sample_work(model, rules) > rules.sample_work:
         return None
     reach = _furthest(model, model.placements(None))
@@ -1225,7 +1211,7 @@ def _ease_range(ease: Optional[str]) -> Tuple[float, float]:
 
 
 def _reach_bound(model: CuboidyModel, parents: Mapping[str, Optional[str]]) -> float:
-    """A reach no pose goes past, read off the keys alone (the game's BodyLimits.ReachBound)."""
+    """A reach no pose goes past, read off the keys alone (the game's SkinLimits.ReachBound)."""
     def length(v) -> float:
         return math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
 
@@ -1303,20 +1289,20 @@ def _reach_bound(model: CuboidyModel, parents: Mapping[str, Optional[str]]) -> f
 def limit_finding(limit: str, count: float, most: float, rules: Rules) -> Dict:
     """A limit the body is past, as the game's line says it (a fault: the body is not drawn)."""
     if limit == "faces":
-        return finding("fault", "body-limit", None, None, None, f"{number(count, 0)} faces shown",
+        return finding("fault", "skin-limit", None, None, None, f"{number(count, 0)} faces shown",
                        f"at most {number(most, 0)}",
                        "show fewer faces: a face counts where a cell meets the air or a see-through cell of another "
                        "colour, so fill hollows, and use fewer, larger runs of cells (a checkerboard shows every face "
                        "of every cell)", "2.1", rules)
     if limit == "parts":
-        return finding("fault", "body-limit", None, None, None, f"{number(count, 0)} parts",
+        return finding("fault", "skin-limit", None, None, None, f"{number(count, 0)} parts",
                        f"at most {number(most, 0)}",
                        "use fewer parts: make one part of parts that never move apart", "2.1", rules)
     if limit == "depth":
-        return finding("fault", "body-limit", None, None, None,
+        return finding("fault", "skin-limit", None, None, None,
                        f"a chain of {number(count, 0)} parts each hung on the one before",
                        f"at most {number(most, 0)}", "hang fewer parts one under another", "2.1", rules)
-    return finding("fault", "body-limit", None, None, None,
+    return finding("fault", "skin-limit", None, None, None,
                    f"a part reaches {number(count, 1)} voxels from the feet",
                    f"at most {number(most, 0)} ({number(most / rules.voxels_per_block, 0)} blocks), "
                    "at rest and at every instant of every clip",
@@ -1326,7 +1312,7 @@ def limit_finding(limit: str, count: float, most: float, rules: Rules) -> Dict:
 # --- the check -----------------------------------------------------------------------------
 
 def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
-    """One body's check as the game's `body check --json` writes it."""
+    """One skin's check as the game's `skin check --json` writes it."""
     body = Body(model, rules)
     findings: List[Dict] = []
     notes: List[str] = []
@@ -1337,15 +1323,15 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
                       "reach": round4(limits["reach"])}
     if over:
         findings = [limit_finding(name, count, most, rules) for name, count, most in over]
-        notes.append("past a limit (rules 2.1): every screen, the wearer's own included, draws the standard body "
+        notes.append("past a limit (rules 2.1): every screen, the wearer's own included, draws the standard skin "
                      "in its place, so nothing else is checked")
-        phrases = [{"severity": "fault", "key": "ui.agents.body_check.over_" + name,
+        phrases = [{"severity": "fault", "key": "ui.agents.skin_check.over_" + name,
                     "args": [number(count / rules.voxels_per_block, 1) if name == "reach" else number(count, 0)]}
                    for name, count, _ in over]
         return {
-            "format": "body-check",
+            "format": "skin-check",
             "version": CHECK_VERSION,
-            "body": name,
+            "skin": name,
             "faulty": True,
             "findings": findings,
             "phrases": phrases,
@@ -1367,7 +1353,7 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
     # socket at all, so what the body holds floats.
     resolved = model.socket_frames()
     hand = rules.hand in resolved
-    clips_rule(body, hand, findings, notes)
+    clips_rule(body, hand, findings)
     lengths_rule(body, findings)
     notes.extend("the game's own fields (rules 3.1): " + p for p in body.extensions()[2])
     notes.extend(hang_notes(body))
@@ -1389,13 +1375,13 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
     findings.sort(key=lambda f: 0 if f["severity"] == "fault" else 1)
     phrases = phrases_of(findings)
     if arrow_off:
-        phrases.append({"severity": "note", "key": "ui.agents.body_check.drawn_arrow_" + arrow_toward(arrow),
+        phrases.append({"severity": "note", "key": "ui.agents.skin_check.drawn_arrow_" + arrow_toward(arrow),
                         "args": [number(arrow["off"], 0)]})
     sights = carry_across_the_look(body)
     return {
-        "format": "body-check",
+        "format": "skin-check",
         "version": CHECK_VERSION,
-        "body": name,
+        "skin": name,
         "faulty": any(f["severity"] == "fault" for f in findings),
         "findings": findings,
         "phrases": phrases,
@@ -1419,9 +1405,9 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
 
 
 def lines(report: Mapping, path: str, rules: Rules) -> List[str]:
-    """The check as the game's `body check` prints it: a head line, each finding, each note."""
+    """The check as the game's `skin check` prints it: a head line, each finding, each note."""
     faults = sum(1 for f in report["findings"] if f["severity"] == "fault")
-    out = [f"[body] check {path}: {faults} fault(s), {len(report['findings']) - faults} warning(s) ({rules.rules_doc})"]
+    out = [f"[skin] check {path}: {faults} fault(s), {len(report['findings']) - faults} warning(s) ({rules.rules_doc})"]
     out += [f["line"] for f in report["findings"]]
     out += ["note: " + n for n in report["notes"]]
     return out
@@ -1444,7 +1430,7 @@ def version_notes(model: CuboidyModel, profile: Mapping) -> List[str]:
         if isinstance(made, int) and isinstance(given, int) and made < given:
             out.append(f"kit: this kit was made for profile version {made} and was given version {given}; "
                        "its check may not know what the newer profile asks: get the kit again from the game "
-                       "(Custom models, the AI button) or from its repository (README.md)")
+                       "(Skins, the AI button) or from its repository (README.md)")
     written = model.manifest.version
     reads = kit.get("cuboidyVersion") if kit else None
     if written and reads and _older(reads, written):
@@ -1491,16 +1477,16 @@ def load_rules(path: str = PROFILE) -> Rules:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="check.py", description="Tropalm's body check of one body.")
+    parser = argparse.ArgumentParser(prog="check.py", description="Tropalm's skin check of one skin.")
     parser.add_argument("body", help="the body: one .json file (or a package folder)")
-    parser.add_argument("--profile", default=PROFILE, help="the game's body-profile.json")
+    parser.add_argument("--profile", default=PROFILE, help="the game's skin-profile.json")
     parser.add_argument("--json", action="store_true", help="write the check as one JSON document")
     args = parser.parse_args(argv)
     rules = load_rules(args.profile)
     try:
         model = load_body(args.body)
     except (OSError, ValueError, UnicodeDecodeError) as e:
-        print(f"[body] {args.body}: not read: {e}")
+        print(f"[skin] {args.body}: not read: {e}")
         return 1
     report = check(model, rules, name_of(args.body))
     if args.json:

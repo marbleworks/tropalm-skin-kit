@@ -1,4 +1,4 @@
-Tropalm body kit: licences
+Tropalm skin kit: licences
 
 Copyright (c) 2026 Marble
 
@@ -8,7 +8,7 @@ The kit holds three kinds of work, each under its own licence.
    outside vendor/. They are under the MIT License, whose text is below.
 
 2. Tropalm's other files in the kit: the rules text (docs/rules/), the
-   instructions (SKILL.md, README.md), the profile (body-profile.json, kit.json)
+   instructions (SKILL.md, README.md), the profile (skin-profile.json, kit.json)
    and the items (items/). They are under the
    Creative Commons Attribution 4.0 International licence (CC BY 4.0). Its
    legal code is at
@@ -18,13 +18,13 @@ The kit holds three kinds of work, each under its own licence.
    as long as you give credit, link to the licence, and say whether you
    changed them. For example:
 
-     Tropalm body kit by Marble, CC BY 4.0
+     Tropalm skin kit by Marble, CC BY 4.0
      (https://github.com/marbleworks/tropalm-body-kit)
 
 3. vendor/: Cuboidy's Python reader, a pinned copy, under its own MIT License
    (vendor/LICENSE).
 
-body.json, where a kit has one, is the body of the person the game made the kit
+skin.json, where a kit has one, is the body of the person the game made the kit
 for. It is theirs, and nothing here licenses it.
 
 

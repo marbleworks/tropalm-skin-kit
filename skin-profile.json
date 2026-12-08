@@ -1,9 +1,9 @@
 {
-  "format": "body-profile",
+  "format": "skin-profile",
   "version": 8,
-  "about": "What a game asks of a body a person wears: written by the game from its own code (Tropalm.Headless `body profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive.",
+  "about": "What a game asks of a skin a person wears: written by the game from its own code (Tropalm.Headless `skin profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive.",
   "game": "tropalm",
-  "rulesDoc": "docs/rules/custom_body_models.md",
+  "rulesDoc": "docs/rules/custom_skins.md",
   "units": {
     "voxelsPerBlock": 16,
     "ticksPerSecond": 20,
@@ -32,10 +32,10 @@
     "parts": 64,
     "depth": 32,
     "reach": 64,
-    "what": "the most a body may have, counted before it is drawn: faces shown (a cell's face against the air or a see-through cell of another colour), parts, parts in one chain each hung on the one before, and how far any corner of any part is from the feet at rest and at every instant of every clip; a body past one is drawn as the standard body on every screen, the wearer's own included",
+    "what": "the most a skin may have, counted before it is drawn: faces shown (a cell's face against the air or a see-through cell of another colour), parts, parts in one chain each hung on the one before, and how far any corner of any part is from the feet at rest and at every instant of every clip; a skin past one is drawn as the standard skin on every screen, the wearer's own included",
     "sampleWork": 1048576,
     "between": 3,
-    "sampling": "how the reach is measured: in every clip at every instant any part keys, the clip's start and its end, and at `between` instants evenly between each two; a body whose sampling would cost more than sampleWork (for every instant, the keys its clip holds and the parts drawn) is held to a bound read off its keys alone instead"
+    "sampling": "how the reach is measured: in every clip at every instant any part keys, the clip's start and its end, and at `between` instants evenly between each two; a skin whose sampling would cost more than sampleWork (for every instant, the keys its clip holds and the parts drawn) is held to a bound read off its keys alone instead"
   },
   "clips": {
     "idle": {
@@ -46,7 +46,7 @@
       "length": {
         "seconds": 4,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "it stands in its rest pose"
@@ -59,7 +59,7 @@
       "length": {
         "seconds": 0.8,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "it slides along in its rest pose"
@@ -72,7 +72,7 @@
       "length": {
         "seconds": 0.6,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "it hangs in its rest pose in the air"
@@ -85,7 +85,7 @@
       "length": {
         "seconds": 3.6,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "it stands at rest instead of sleeping"
@@ -98,7 +98,7 @@
       "length": {
         "seconds": 3.6,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "it stands at rest in a bed"
@@ -111,7 +111,7 @@
       "length": {
         "seconds": 0.32,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "nothing moves when it swings"
@@ -124,10 +124,10 @@
       "length": {
         "seconds": 0.24,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
-      "fallback": "attack",
-      "without": "it swings (\"attack\") in its place"
+      "fallback": null,
+      "without": "nothing moves when it puts a block down, uses something or moves a lever"
     },
     "eat": {
       "required": "always",
@@ -228,7 +228,7 @@
       "length": {
         "seconds": 0.6,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "it plays \"walk\" whichever way it goes"
@@ -253,7 +253,7 @@
       "length": {
         "seconds": 0.15,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "its eyes never shut"
@@ -279,7 +279,7 @@
       "length": {
         "seconds": 0.5,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "nothing moves when it casts a rod"
@@ -292,7 +292,7 @@
       "length": {
         "seconds": 0.35,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "nothing moves when it reels a rod in"
@@ -305,7 +305,7 @@
       "length": {
         "seconds": 4,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": "idle",
       "without": "it plays \"idle\" holding it"
@@ -318,7 +318,7 @@
       "length": {
         "seconds": 0.8,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": "walk",
       "without": "it plays \"walk\" holding it"
@@ -331,7 +331,7 @@
       "length": {
         "seconds": 0.6,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": "fall",
       "without": "it plays \"fall\" holding it"
@@ -344,7 +344,7 @@
       "length": {
         "seconds": 0.6,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": "sidestep",
       "without": "it plays \"sidestep\" holding it"
@@ -357,7 +357,7 @@
       "length": {
         "seconds": 1,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "the arms go on walking while it draws a bow"
@@ -370,7 +370,7 @@
       "length": {
         "seconds": 1,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "the arms go on walking while it plays"
@@ -383,7 +383,7 @@
       "length": {
         "seconds": 0.18,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "nothing moves for each note"
@@ -396,7 +396,7 @@
       "length": {
         "seconds": 1,
         "world": false,
-        "what": "the standard body's; the body's own is free"
+        "what": "the standard skin's; the skin's own is free"
       },
       "fallback": null,
       "without": "the arms go on walking while it winds up and throws"
@@ -469,12 +469,12 @@
         "clock": "how far open the mouth is, 0 shut to 1 open all the way, following the voice",
         "what": "at 0 the face is as at rest"
       },
-      "what": "laid last, over every other layer, blink then talk: rot and pos added and scale multiplied as the look's are, and visible taken where the clip keys it; a part shown only by a face clip is hidden at rest (\"visible\": false); an empty clip (\"parts\": {}) is one, for a body with no face to move"
+      "what": "laid last, over every other layer, blink then talk: rot and pos added and scale multiplied as the look's are, and visible taken where the clip keys it; a part shown only by a face clip is hidden at rest (\"visible\": false); an empty clip (\"parts\": {}) is one, for a skin with no face to move"
     }
   ],
   "sockets": {
     "hand-r": {
-      "what": "everything held hangs on it: a tool by its grip, and what rests on a palm too where the body publishes no palm-r; a body without it holds what it holds floating in front of it (heldItem.float)",
+      "what": "everything held hangs on it: a tool by its grip, and what rests on a palm too where the body publishes no palm-r; a skin without it holds what it holds floating in front of it (heldItem.float)",
       "turned": "+y up and -z forward in the carry"
     },
     "palm-r": {
@@ -501,7 +501,7 @@
         -9
       ],
       "clearOfTheFront": 2,
-      "what": "a body with no hand-r and no seat for what it holds holds it floating at this point of its own, standing, where the standard body's grip is looking level: the item's grip, or its origin, on it, turned as the standard body holds that item at that moment (on its seat for it or its hand, carried, or posed by the hands clip the body plays); further forward, at clearOfTheFront before the front of the body's rest pose, where that front reaches past it; its height times the crouched box's height over the standing box's while the body crouches; the body's turn carries it and the look's pitch does not"
+      "what": "a skin with no hand-r and no seat for what it holds holds it floating at this point of its own, standing, where the standard skin's grip is looking level: the item's grip, or its origin, on it, turned as the standard skin holds that item at that moment (on its seat for it or its hand, carried, or posed by the hands clip the body plays); further forward, at clearOfTheFront before the front of the body's rest pose, where that front reaches past it; its height times the crouched box's height over the standing box's while the body crouches; the body's turn carries it and the look's pitch does not"
     }
   },
   "armTurn": {
@@ -534,7 +534,7 @@
       75,
       89.99
     ],
-    "standardBody": {
+    "standardSkin": {
       "gripInViewAt": [
         -89.99,
         -75,
@@ -548,7 +548,7 @@
         60
       ],
       "nearestGrip": 7.7,
-      "what": "the pitches at which the standard body's grip in \"idle_hold\" is in the frame, and the nearest it comes to the eye at them"
+      "what": "the pitches at which the standard skin's grip in \"idle_hold\" is in the frame, and the nearest it comes to the eye at them"
     }
   },
   "checks": {
@@ -585,7 +585,7 @@
         0,
         0
       ],
-      "standardBody": {
+      "standardSkin": {
         "holder": "held_bow",
         "way": [
           -0,
@@ -595,7 +595,7 @@
         "off": 0.0008
       },
       "maxOff": 20,
-      "what": "at full draw (\"draw\" at its time, laid over \"idle_hold\", looking level) the bow hangs on the seat, or else on the socket, turned as it is there, and the arrow on its string points arrowInTheHold in that frame; past maxOff degrees from where the body looks (-z) the check tells it in a note and a line of the card; a body with neither holds the bow floating, turned by the game, and is not measured"
+      "what": "at full draw (\"draw\" at its time, laid over \"idle_hold\", looking level) the bow hangs on the seat, or else on the socket, turned as it is there, and the arrow on its string points arrowInTheHold in that frame; past maxOff degrees from where the body looks (-z) the check tells it in a note and a line of the card; a skin with neither holds the bow floating, turned by the game, and is not measured"
     }
   },
   "footsteps": {
@@ -622,7 +622,7 @@
         "on": "model",
         "type": "integer",
         "min": 1,
-        "what": "the version of this profile the body was made against: a clip whose requiredSince is above it is told in a note when the body lacks it, not a fault; a body without it is judged at this profile's version"
+        "what": "the version of this profile the skin was made against, for whoever reads the skin; the check judges every skin alike, a required clip missing a warning whatever version it says"
       },
       "firstPerson": {
         "on": "part",
@@ -673,7 +673,7 @@
         "what": "true: this part hangs from its pivot, after every clip, at the slant it has at rest in the body's frame, keeping the turn about its own length; \"when\": \"upright\" (unsaid) hangs it in full while the part at the top of its chain is tipped up to fullTo degrees from its rest, not from noneFrom, eased between, where its clips pose it, \"always\" always; either way it stops where it would first go below the lowest point of the rest of the body; \"clear\": parts it keeps out of, the ellipsoid filling each one's box less clearMargin voxels, swung outward, level, away from its parent's pivot, as little as clears, up to maxSwing degrees; what starts inside one at rest is never pushed out of it"
       }
     },
-    "what": "the game's own fields, under extensions.tropalm (Cuboidy SPEC 6.16) on the model or on a part as each says, each optional; a value of the wrong type or out of range, and a field that is none of these, is left out and the check names it in a note, and the body loads"
+    "what": "the game's own fields, under extensions.tropalm (Cuboidy SPEC 6.16) on the model or on a part as each says, each optional; a value of the wrong type or out of range, and a field that is none of these, is left out and the check names it in a note, and the skin loads"
   },
   "cameras": {
     "front": {

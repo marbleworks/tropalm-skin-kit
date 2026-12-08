@@ -1,9 +1,9 @@
-"""One command: check a body the way Tropalm does, and draw it the way Tropalm will show it.
+"""One command: check a skin the way Tropalm does, and draw it the way Tropalm will show it.
 
-    python -I run.py <body.json> [--out DIR]
+    python -I run.py <skin.json> [--out DIR]
 
 Prints the check (check.py: faults, warnings and notes, one line each), then draws every scene
-of the game's profile (body-profile.json) with Cuboidy's scene runner (cuboidy.profile): the idle,
+of the game's profile (skin-profile.json) with Cuboidy's scene runner (cuboidy.profile): the idle,
 the carry from the first-person eye at every pitch of the look and from outside, the bite of eat
 and drink, and the crouch; and, close up, the face the body's `blink` moves, at rest and in the
 middle of the blink. Writes into DIR (default: `out` beside the body):
@@ -11,7 +11,7 @@ middle of the blink. Writes into DIR (default: `out` beside the body):
     sheet.png      every picture on one page: look at this one
     <scene>.png    each picture on its own
     check.txt      the check's lines, as printed
-    check.json     the check as one document (the game's `body check --json`)
+    check.json     the check as one document (the game's `skin check --json`)
     report.json    what Cuboidy found in each picture (sockets, bounds, the clips that played)
 
 Every picture carries a code of four letters in its corner, new on every run and written
@@ -101,7 +101,7 @@ FACE_SCENE = {"name": "face", "layers": [{"layer": "base", "clip": "idle", "time
 def face_pictures(body: check.Body) -> List[Picture]:
     """The face close up, from the front and the side: at rest, and in the middle of `blink`, where
     the game holds it while the body sleeps. Drawn is the part every part the blink keys hangs
-    from, nearest them, and all that hangs on it; nothing for a body whose blink keys nothing."""
+    from, nearest them, and all that hangs on it; nothing for a skin whose blink keys nothing."""
     clip = body.model.clips.get("blink")
     keyed = [n for n, _ in body.parts if clip is not None and n in clip.parts]
     if not keyed:
@@ -154,7 +154,7 @@ def pose_for(body: check.Body, scene: Mapping, pitch: float, blink: float = 0.0)
 def lay_face(body: check.Body, pose: Dict[str, Pose], blink: float = 0.0) -> None:
     """The face layer laid last, as the game lays it with the mouth shut: the body's blink at
     `blink` seconds (0 between blinks) and its talk at 0, each Euler angle and offset added, each
-    scale multiplied, and the visibility the clip's where it keys it -- so a body whose blink swaps
+    scale multiplied, and the visibility the clip's where it keys it -- so a skin whose blink swaps
     two drawings of its eyes shows the open one only between blinks."""
     for name, time in (("blink", blink), ("talk", 0.0)):
         clip = body.model.clips.get(name)
@@ -255,7 +255,7 @@ def cuboidy_profile(body: check.Body, shots: List[Picture], fp_only: List[str]) 
             if shot.only is not None:
                 scene["only"] = shot.only
         scenes.append(scene)
-    profile = {"cuboidyProfile": 1, "name": "tropalm-body", "clips": clips, "scenes": scenes}
+    profile = {"cuboidyProfile": 1, "name": "tropalm-skin", "clips": clips, "scenes": scenes}
     return profile, {k: v for k, v in items.items() if v is not None}, baked
 
 
@@ -358,7 +358,7 @@ def run(body_path: str, out_dir: str, profile_path: str = check.PROFILE, code: O
     try:
         model = check.load_body(body_path)
     except (OSError, ValueError, UnicodeDecodeError) as e:
-        print(f"[body] {body_path}: not read: {e}")
+        print(f"[skin] {body_path}: not read: {e}")
         return 2
     name = check.name_of(body_path)
     report = check.check(model, rules, name)
@@ -408,10 +408,10 @@ def run(body_path: str, out_dir: str, profile_path: str = check.PROFILE, code: O
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(prog="run.py", description="Check a body as Tropalm does, and draw it.")
+    parser = argparse.ArgumentParser(prog="run.py", description="Check a skin as Tropalm does, and draw it.")
     parser.add_argument("body", help="the body, one .json file")
     parser.add_argument("--out", help="where the pictures and the check go (default: out/ beside the body)")
-    parser.add_argument("--profile", default=check.PROFILE, help="the game's body-profile.json")
+    parser.add_argument("--profile", default=check.PROFILE, help="the game's skin-profile.json")
     args = parser.parse_args(argv)
     out = args.out or os.path.join(os.path.dirname(os.path.abspath(args.body)), "out")
     return run(args.body, out, args.profile)

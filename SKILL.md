@@ -1,11 +1,11 @@
 ---
-name: tropalm-body-kit
-description: Make a new body a player wears in the game Tropalm (one Cuboidy voxel model file) from what the person describes, check it the way the game does, and look at it the way the game will show it.
+name: tropalm-skin-kit
+description: Make a new skin a player wears in the game Tropalm (one Cuboidy voxel model file) from what the person describes, check it the way the game does, and look at it the way the game will show it.
 ---
 
-# Tropalm body kit
+# Tropalm skin kit
 
-You are making one new file: a body a player loads on the Custom models tab of Tropalm and walks,
+You are making one new file: a skin a player loads on the Skins tab of Tropalm and walks,
 eats, swings and looks around in. It is a Cuboidy model (`vendor/authoring.md` is Cuboidy's own
 guide to making one well: read it first). This file adds only what Tropalm asks.
 
@@ -17,13 +17,13 @@ asks for little.
 
 1. **Decide** from the person's words the shape, the parts and how each moves. If they pasted a
    body of theirs into the chat, start from that one instead.
-2. **List the clips** from `body-profile.json` (`clips`): each one's name, its length, and what
+2. **List the clips** from `skin-profile.json` (`clips`): each one's name, its length, and what
    the player sees without it, with section 5 of the rules for when the game plays it. Make each
-   one show what the person described, the way this body moves.
-3. **Write a small Python script that writes the body** as one JSON file, `body.json`, rather than editing
+   one show what the person described, the way this skin moves.
+3. **Write a small Python script that writes the body** as one JSON file, `skin.json`, rather than editing
    the JSON by hand: the voxels, the parts and the keyframes are easier to get right, and to
    change, as code.
-4. **Run** the kit on it, for real: `python -I <kit>/run.py body.json`. It prints the check and
+4. **Run** the kit on it, for real: `python -I <kit>/run.py skin.json`. It prints the check and
    draws the body into `out/` beside the file. Python 3.10 or later, nothing to install. **Look**
    at `out/sheet.png` yourself: every picture carries a code of four letters in its corner, new
    on every run and written nowhere else; tell the person the code each time you say you
@@ -35,8 +35,8 @@ asks for little.
 
 ## What the game asks
 
-The numbers are in `body-profile.json`, written by the game from its own code; the rules are in
-`docs/rules/custom_body_models.md`, by the section numbers the check's lines name.
+The numbers are in `skin-profile.json`, written by the game from its own code; the rules are in
+`docs/rules/custom_skins.md`, by the section numbers the check's lines name.
 
 - **One file**: every part's shape, every clip and the palette written in it. It stands on
   y = 0, centred on x = 0 and z = 0, facing -Z, 16 voxels to a block, over a box 10 wide, 28.8
@@ -44,19 +44,20 @@ The numbers are in `body-profile.json`, written by the game from its own code; t
 - **Within the limits** (`limits` in the profile): at most 65,536 faces shown (a cell's face
   against the air or a see-through cell of another colour), 64 parts, 32 parts in one chain,
   and every corner of every part within 64 voxels of the feet, at rest and in every clip.
-  Past one, every screen draws the standard body in its place, and the check says which
-  (`body-limit`, a fault).
+  Past one, every screen draws the standard skin in its place, and the check says which
+  (`skin-limit`, a fault).
 - **The clips the game plays by name** (`clips` in the profile). Every one is asked for but
-  `look_hold`: a missing one marked `"required": "always"` (and `"with hand-r"`, on a body that
-  publishes `hand-r`) is a fault: the body stands still where it should eat, swing or
+  `look_hold`: a missing one marked `"required": "always"` (and `"with hand-r"`, on a skin that
+  publishes `hand-r`) is a warning: the body stands still where it should eat, swing or
   draw a bow. Where the length is the world's (`"world": true`), make the clip that long.
 - **A clip may be a copy of another** where the same motion is right for the body: `idle_hold`
   the same as `idle`, `sidestep` the same as `walk`. Write it once in the script and use it
-  under both names; make a clip its own only where the copy would look wrong on this body.
+  under both names; make a clip its own only where the copy would look wrong on this skin.
 - **Stamp the body** with the profile it was made against: `"extensions": {"tropalm":
-  {"profile": N}}` on the model, N the `version` in this kit's `body-profile.json` (the file
-  says Cuboidy `"0.13"`). When a later game asks for a clip this profile did not, the check tells it as a
-  `note:` (`new in this game`), not a fault, and the body plays on as before.
+  {"profile": N}}` on the model, N the `version` in this kit's `skin-profile.json` (the file
+  says Cuboidy `"0.13"`). It is for whoever reads the skin: the check judges every skin alike,
+  and a clip a later game asks for that the skin lacks is a `warning:`; the body plays on as
+  before, without that motion.
 - **The bow and the guitar** hang on `hand-r`: `draw`, `play` and `pluck` move what holds, and
   the item moves with it. A part named `held_bow` or `held_guitar` (a seat) poses it apart
   from the hand, if the body wants that. On `hand-r` the bow is carried upright, its string
@@ -67,10 +68,10 @@ The numbers are in `body-profile.json`, written by the game from its own code; t
   full draw, and which way.
 - **Holding**: publish a socket named `hand-r` on whatever holds, turned so that in the carry its
   +Y is up and its -Z forward. What is held follows the body's `look_hold` (or `look`) clip.
-  A body with no `hand-r` (and no seat for the item) is fine too: the game shows what it holds
+  A skin with no `hand-r` (and no seat for the item) is fine too: the game shows what it holds
   floating in front of it (`heldItem.float`), playing the item's own clips there, so the clips
-  marked `"with hand-r"` are optional for it; any it has play as on any body. This kit's
-  pictures draw nothing held on such a body; the game does.
+  marked `"with hand-r"` are optional for it; any it has play as on any skin. This kit's
+  pictures draw nothing held on such a skin; the game does.
 - **The look** is a clip whose clock is the pitch: its time is (pitch + 90) / 100 seconds, 0.9 is
   level, and what it keys is added to the pose.
 - **The face** moves by two clips laid last, over everything, as the look is: what they key is
@@ -80,9 +81,9 @@ The numbers are in `body-profile.json`, written by the game from its own code; t
   in the profile). `talk` is 1.0 s long and its clock is how far open the mouth is,
   0 shut, 1 open all the way, following the voice. A drawing shown only by a clip -- the shut
   eyes, an open mouth -- is a part of its own with `"visible": false` on it (hidden at rest, so
-  no picture and no other clip shows it) that the clip shows. A body with nothing to move
+  no picture and no other clip shows it) that the clip shows. A skin with nothing to move
   still has both, empty: `{"duration": 1.0, "loop": false, "parts": {}}`.
-- **Eating and drinking** bring the `hand-r` grip to the mouth. A body whose mouth is not the
+- **Eating and drinking** bring the `hand-r` grip to the mouth. A skin whose mouth is not the
   middle of its face (a beak's tip, a snout) may publish a socket named `mouth` there. Where the
   grip is off the mouth, the check says so in a note.
 - **The idle breathes**: the part the body looks with stays still in it. A turn in it is told in
@@ -113,15 +114,15 @@ The numbers are in `body-profile.json`, written by the game from its own code; t
 
 Each finding is one line: `fault` or `warning`, the rule, the part, the clip, the time, what was
 measured, what is expected, and what to change. A `note:` finds nothing wrong: it says what the
-player will see, measured against the game's standard body (first person especially). Act on
+player will see, measured against the game's standard skin (first person especially). Act on
 it only where it is not what the person wants.
 
 `check.json` holds the same check with the numbers it was judged from, and `report.json` what
-Cuboidy found in each picture. `python -I <kit>/check.py body.json` prints the check without the
+Cuboidy found in each picture. `python -I <kit>/check.py skin.json` prints the check without the
 pictures.
 
 If the check says this kit is older than the profile it was given, get the kit again (the
-game's Custom models tab, or the kit's repository, https://github.com/marbleworks/tropalm-body-kit).
+game's Skins tab, or the kit's repository, https://github.com/marbleworks/tropalm-body-kit).
 
 The kit's programs are under the MIT License and the rest under CC BY 4.0 (`LICENSE`). The kit's
-files passed on, changed or not, credit it, for example "Tropalm body kit by Marble, CC BY 4.0".
+files passed on, changed or not, credit it, for example "Tropalm skin kit by Marble, CC BY 4.0".
