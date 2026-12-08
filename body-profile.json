@@ -1,6 +1,6 @@
 {
   "format": "body-profile",
-  "version": 7,
+  "version": 8,
   "about": "What a game asks of a body a person wears: written by the game from its own code (Tropalm.Headless `body profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive.",
   "game": "tropalm",
   "rulesDoc": "docs/rules/custom_body_models.md",
@@ -115,6 +115,19 @@
       },
       "fallback": null,
       "without": "nothing moves when it swings"
+    },
+    "use": {
+      "required": "always",
+      "requiredSince": 8,
+      "layer": "once",
+      "loop": false,
+      "length": {
+        "seconds": 0.24,
+        "world": false,
+        "what": "the standard body's; the body's own is free"
+      },
+      "fallback": "attack",
+      "without": "it swings (\"attack\") in its place"
     },
     "eat": {
       "required": "always",
@@ -642,6 +655,22 @@
         },
         "expected": "\"voxel\", \"smooth\" or \"cel\", or an object of \"style\" (one of them), \"tones\" (a whole number from 2 to 4) and \"shadow\" (a colour \"#rrggbb\" with every channel from 80 to ff)",
         "what": "which of the game's shading styles lights this part and what hangs under it that says none of its own, with this part's surface: voxel (each face by its own facing, the default), smooth (lit as one smooth surface round the part's voxels, its outline unchanged), cel (smooth, the light stepped into tones, the darker ones tinted toward the shadow colour); a name, or {\"style\", \"tones\", \"shadow\"}; a value the game cannot read lights the part voxel"
+      },
+      "hang": {
+        "on": "part",
+        "type": "boolean, or object",
+        "when": [
+          "upright",
+          "always"
+        ],
+        "upright": {
+          "fullTo": 30,
+          "noneFrom": 60
+        },
+        "clearMargin": 0.5,
+        "maxSwing": 90,
+        "expected": "true, or an object of \"when\" (\"upright\" or \"always\") and \"clear\" (a list of part names)",
+        "what": "true: this part hangs from its pivot, after every clip, at the slant it has at rest in the body's frame, keeping the turn about its own length; \"when\": \"upright\" (unsaid) hangs it in full while the part at the top of its chain is tipped up to fullTo degrees from its rest, not from noneFrom, eased between, where its clips pose it, \"always\" always; either way it stops where it would first go below the lowest point of the rest of the body; \"clear\": parts it keeps out of, the ellipsoid filling each one's box less clearMargin voxels, swung outward, level, away from its parent's pivot, as little as clears, up to maxSwing degrees; what starts inside one at rest is never pushed out of it"
       }
     },
     "what": "the game's own fields, under extensions.tropalm (Cuboidy SPEC 6.16) on the model or on a part as each says, each optional; a value of the wrong type or out of range, and a field that is none of these, is left out and the check names it in a note, and the body loads"

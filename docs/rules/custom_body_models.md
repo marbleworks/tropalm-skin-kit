@@ -15,6 +15,12 @@ ships, chosen on their tabs; none is taken in on its own. The standard body with
 body: copy the standard body's JSON from its card (its "..." menu, Copy the model's JSON), have an AI
 make the body from it, and load that.
 
+The copy is the standard body as it is seen: the hair, outfit, shoes and face it wears and the
+colours chosen for it are parts of the file, their cells still marked with their regions
+(section 8). A body made from it draws its own hair, clothes and face, so the game hangs none of
+its own on it (section 3); its colours are chosen as before. A body somebody brought is copied
+exactly as it was loaded.
+
 ## 1. The file
 
 - One Cuboidy file (0.11, or 0.12 to carry the game's own fields, 3.1), every part's shape
@@ -39,9 +45,6 @@ The body is drawn over a person's collision box, which does not change with the 
 **eye is at 21.6** (1.35 blocks) on the body's own vertical axis, and the first-person camera
 stands there, not in the model's head. Crouching, the box is 23.2 tall and the eye comes down
 by the same 5.6.
-
-Stay near the box: taller and the head goes through a ceiling the box fits under; much smaller
-and the body floats or a wall stops it short of touching.
 
 ### 2.1 Limits
 
@@ -93,6 +96,7 @@ field is optional; a body without them is drawn and heard as the names above say
 | `firstPerson` | `true` or `false` | **First person draws this part** and what hangs under it, with the seats and what is held (4). Mark every part you want seen: once any part is marked, only the marked ones are drawn. A body that marks none is drawn by the parts its hand sockets are on |
 | `stepAt` | a number from 0 to 1, or a list of them | **This part lands** at that share of the walk's stride, 0 its start and 1 its end (which is its start again), and a step sounds from the ground under its pivot. A list is a step at each place in it, for a part that lands more than once a stride (`[0, 0.5]`). The walk and the sidestep share the stride; backwards and to the left, each runs the other way round from its middle. Once any part has one, only those parts sound; a body that gives none steps on `foot-r` and `foot-l` (3) |
 | `shade` | `"voxel"`, `"smooth"` or `"cel"`, or `{"style": ..., "tones": ..., "shadow": ...}` | **Which of the game's shading styles lights this part**, and every part hung under it that says none of its own (3.2) |
+| `hang` | `true`, or `{"when": ..., "clear": [...]}` | **This part hangs** from its pivot whatever the clips turn the parts above it to, and keeps out of the parts `clear` names (3.3) |
 
 ### 3.2 Shading styles
 
@@ -132,6 +136,43 @@ A `shade` the game cannot read (a style it does not have, `"tones": 5`, a shadow
 `#808080` in any channel, a key other than the three) lights the part `voxel`, and its parts
 that say nothing with it; the body check names it in a note (9).
 
+### 3.3 Hanging parts
+
+Long hair hung on the head turns with the head: looking down, it points forward into the neck;
+looking up, it lifts off the back. A part that says `hang` does not: after every clip, the game
+turns it about its own pivot so that it hangs at the slant it has at rest, from wherever the parts
+above it have carried its pivot. It follows the head's place, not its tilt.
+
+```json
+{"name": "hair-back", "parent": "head", "extensions": {"tropalm": {"hang": {"clear": ["torso"]}}}}
+{"name": "braid", "parent": "head", "extensions": {"tropalm": {"hang": {"when": "always", "clear": ["torso"]}}}}
+```
+
+| key | value | what the game does with it |
+|---|---|---|
+| (the field itself) | `true` | Hangs while the body stands upright, keeps out of nothing |
+| `when` | `"upright"` (when unsaid) or `"always"` | **When it hangs.** `upright`: in full while the part at the top of its chain (the hips, mostly) is tipped up to 30 degrees from how it stands at rest, not at all from 60, eased between; lying down (`lie`, `sleep`), the body's own clips pose it, so key it there as it should lie. `always`: however the body lies |
+| `clear` | a list of part names | **The parts it keeps out of**: where it would go into one, it swings outward, level and away from the part it hangs on, by as little as gets it out, up to 90 degrees |
+
+- **Hang it by its top.** Put the part's pivot where it should hinge (the nape for hair, at the
+  cap's lower edge), hang it on the part it moves with (`head`), and give it one row of cells
+  above the pivot, inside the cap, so no gap opens when it swings. The game keeps the turn about
+  its own length, so it still faces where the head faces.
+- **Its own clips still play under it**, but its slant is the game's: a key that tilts it is
+  replaced. Keying hair against the head in `look` is not needed.
+- **Never below the body.** Either way, it stops where it would first go below the lowest point
+  of the rest of the body. Hair that hangs `always` comes down onto the floor or the bed the body
+  lies on and lies there, rather than going into it.
+- **`clear` is measured on the rounded shape** filling each named part's box (the shape `smooth`
+  lights by), drawn in by half a voxel so that touching is not inside. For hair, name the torso:
+  leaning forward in a crouch, the hair then lies on the back rather than in it.
+- **What starts inside stays inside.** Cells that are already inside a part it clears in the rest
+  pose are never pushed out of it. The check counts them in a note (9).
+- **The root cannot hang**, a name in `clear` that is no other part of the body is left out, and
+  a `hang` the game cannot read (a `when` it does not know, a key other than the two) leaves the
+  part as its clips pose it; the check names each in a note (9).
+- It is the same on every screen, from the pose alone, and costs a few microseconds a body.
+
 The model itself may carry one field under its own `extensions.tropalm`:
 
 ```json
@@ -152,7 +193,9 @@ loads all the same.
 - **Publish `hand-r`**, a socket on whatever the body holds things with (`"sockets": {"hand-r":
   {"part": "beak", "socket": "grip"}}`). Everything held hangs on it: a tool by the point its
   grip closes on, food and things that rest on a palm by the middle of their bottom
-  (`docs/rules/item_orientation.md`). A body may also publish `palm-r` for those.
+  (`docs/rules/item_orientation.md`). A body may also publish `palm-r` for those. The part
+  must declare the socket it is published as: one it does not declare is no socket, and the
+  body holds as a body with none does (the check says so in a note).
 - **A body with no `hand-r`** (and no seat for the item, 3) **holds what it holds floating in
   front of it**, where the person holds a thing: 4 right of its axis, 16.9 up and 9 forward
   (the standard body's grip looking level), or 2 in front of the body's own front where the
@@ -177,9 +220,10 @@ loads all the same.
 
 ## 5. Clips
 
-Clips are found by name. **Only the `_hold` variants fall back** (to the clip without the
-suffix, `LocomotionClips.Fallback`). Every other clip that is missing leaves the body in its
-rest pose (a base clip), or does nothing (a one-shot or a hands clip).
+Clips are found by name. **Only the `_hold` variants and `use` fall back**: a `_hold` variant to
+the clip without the suffix, `use` to `attack` (`LocomotionClips.Fallback`). Every other clip
+that is missing leaves the body in its rest pose (a base clip), or does nothing (a one-shot or a
+hands clip).
 
 | clip | when the game plays it | layer | length | if missing | |
 |---|---|---|---|---|---|
@@ -191,7 +235,8 @@ rest pose (a base clip), or does nothing (a one-shot or a hands clip).
 | `sidestep_hold` | the same, something held | base, loop | 0.6 | `sidestep` | required with `hand-r` (4) |
 | `sleep` | after two minutes of nothing | base, loop | 3.6 | stands at rest | required |
 | `lie` | in a bed | base, loop | 3.6 | stands at rest in the bed | required |
-| `attack` | every swing: a blow, a block broken, a tool used | one-shot | 0.32 to 0.5 | nothing moves | required |
+| `attack` | every swing: a blow, a block broken | one-shot | 0.32 to 0.5 | nothing moves | required |
+| `use` | a use or an interact with no motion of its own: a block put down, a torch, a seed, a can, a lever, a door, a chest | one-shot | 0.25 or less | `attack` | required (8) |
 | `eat` | a meal begun (`EatingComponent`) | one-shot | **1.3** (26 ticks) | nothing moves | required |
 | `drink` | a drink begun with something held | one-shot | **1.4** (28 ticks) | nothing moves | required |
 | `drink_hands` | a drink from the water with nothing held | hands | **1.4** | the arms go on walking | required |
@@ -240,7 +285,7 @@ body has a `draw` of its own, on a hand, a seat or floating.
 
 **A body says the profile version it was made against** (3.1, `profile`). Each required clip
 was first asked for in a version of the game's body profile (`requiredSince` in
-`body-profile.json`; the 4, 5 and 7 in the table above, 1 where none is written). A body lacking a clip
+`body-profile.json`; the 4, 5, 7 and 8 in the table above, 1 where none is written). A body lacking a clip
 asked for since a version later than the one it says is told so in a note and has no fault:
 an update that asks for a new clip, a new emote, never turns a body made before it red, and
 until the body has the clip the game plays what the "if missing" column says. A body that says
@@ -248,7 +293,7 @@ no version is judged at the current one.
 
 - **A one-shot or a hands clip names only the parts it moves**; the parts it leaves out go on
   with the clip under it (`FigureAnimator.Lay`).
-- **`attack`, `eat`, `drink`, `cast`, `reel`, `draw` and `throw` start and end on the carry**:
+- **`attack`, `use`, `eat`, `drink`, `cast`, `reel`, `draw` and `throw` start and end on the carry**:
   they are laid over a body holding something. **`throw` is wound up by 0.5 and stands still from
   a little before it to 0.5** (the game stops its clock at 0.5 while the button is held, so the
   pose there must not be on its way anywhere); the spear leaves at 0.5 and the arm comes forward
@@ -261,6 +306,14 @@ no version is judged at the current one.
   the game puts the clip at 0.5, blending from the pose it was in over 0.04 s, and plays the rest
   from there at the clip's own pace. What the bow plays by its own `draw` jumps with it. So the
   half after 0.5 has to read as a release whichever pose of the wind-up it starts from.
+- **`use` is a reach toward what is aimed at, not a swing**, played for every use and every
+  interact that has no clip of its own: a block put down, a torch, a seed, a watering can, a
+  lever, a door, a chest, with something in the hand or with nothing (a meal, a drink, a draw, a
+  throw, a tune and a rod play their own clips instead). Played again at every beat of a held
+  use button, every 0.25 s, so a longer clip is cut short at each one. On a body whose arm the
+  game turns with the look (`armTurn` in the profile) the arm is turned by the whole look under a
+  one-shot, so a reach drawn straight ahead reaches up and down with the aim. A body that does
+  not have it swings (`attack`) in its place.
 - **The lengths of `eat`, `drink`, `drink_hands` and the emotes are the world's**; a
   shorter clip ends before the meal does, a longer one is cut.
 
@@ -373,7 +426,9 @@ while wearing your body is kept for your body alone (`AuthoredRosterStore.WearBo
    - **Note**: a required clip missing that the game first asked for after the version the body
      says it was made against ("new in this game", 5); the food off the mouth at the bite (7);
      the part the body looks with turning over
-     the idle (6); what first person shows against the standard body (4): what is held out of
+     the idle (6); a part that hangs from nothing, a `clear` naming no other part, and the cells
+     of a hanging part that start inside a part it clears (3.3); what first person shows against
+     the standard body (4): what is held out of
      the view looking level, or at a pitch where the person's is in it; held nearer the eye than
      the person's; nothing of what first person draws of the body in view; and a value or a
      field of the game's own that was left out (3.1). These are for the maker to read, and mark

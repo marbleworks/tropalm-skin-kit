@@ -153,15 +153,20 @@ class Rules:
         self.first_person_field = "firstPerson"
         self.step_at_field = "stepAt"
         self.shade_field = "shade"
+        self.hang_field = "hang"
         self.profile_field = "profile"
         self.fields = [n for n, f in ext["fields"].items() if f["on"] == "part"]
         self.model_fields = [n for n, f in ext["fields"].items() if f["on"] == "model"]
-        assert set(self.fields) == {self.first_person_field, self.step_at_field, self.shade_field}
+        assert set(self.fields) == {self.first_person_field, self.step_at_field, self.shade_field, self.hang_field}
         shade = ext["fields"][self.shade_field]
         self.shade_styles = list(shade["styles"])
         self.shade_tones = (shade["tones"]["min"], shade["tones"]["max"])
         self.shade_channel_min = int(shade["shadow"]["channelMin"], 16)
         self.shade_expected = shade["expected"]
+        hang = ext["fields"][self.hang_field]
+        self.hang_when = list(hang["when"])
+        self.hang_expected = hang["expected"]
+        self.hang_margin = hang["clearMargin"]
         assert self.model_fields == [self.profile_field]
         self.default_steps = [(s["part"], s["at"]) for s in profile["footsteps"]["default"]]
         # The head the game pitches without a look clip, and by how much (the look's "without").
@@ -263,15 +268,18 @@ class Body:
             at = parents.get(at)
         return out
 
-    def extensions(self) -> Tuple[List[str], List[Tuple[str, float]], List[str], Optional[int]]:
+    def extensions(self) -> Tuple[List[str], List[Tuple[str, float]], List[str], Optional[int],
+                                  List[Tuple[str, bool, List[str]]]]:
         """The game's own fields (extensions.tropalm): the parts marked firstPerson, the parts
         given a stepAt, as the check's notes say them the values it left out (the model's first),
-        and the profile version the body says it was made against, or None."""
+        the profile version the body says it was made against, or None, and the parts that hang
+        (the part, whether always, the names its clear gives)."""
         r = self.rules
         first_person: List[str] = []
         steps: List[Tuple[str, float]] = []
         problems: List[str] = []
         profile: Optional[int] = None
+        hangs: List[Tuple[str, bool, List[str]]] = []
 
         def problem(part: Optional[str], field: Optional[str], value, expected: Optional[str]) -> None:
             at = f"extensions.{r.namespace}" + (f".{field}" if field else "")
@@ -317,9 +325,15 @@ class Body:
                 elif field == r.shade_field:
                     if not _shade_reads(value, r):
                         problem(part.name, field, value, r.shade_expected)
+                elif field == r.hang_field:
+                    read = _hang_reads(value, r)
+                    if read is _ABSENT:
+                        problem(part.name, field, value, r.hang_expected)
+                    elif read is not None:
+                        hangs.append((part.name, read[0], read[1]))
                 else:
                     problem(part.name, field, value, None)
-        return first_person, steps, problems, profile
+        return first_person, steps, problems, profile, hangs
 
     def made_against(self) -> int:
         """The profile version the body is judged at: the one it says it was made against, or,
@@ -561,6 +575,104 @@ def _shade_reads(value, r) -> bool:
     return True
 
 
+def _hang_reads(value, r):
+    """What a part's hang says: (always, clear names) for true or an object of "when" and "clear",
+    None for false (it does not hang), _ABSENT for anything else, a key in the object included."""
+    if value is True:
+        return (False, [])
+    if value is False:
+        return None
+    if not isinstance(value, dict):
+        return _ABSENT
+    always = False
+    clear: List[str] = []
+    for key, v in value.items():
+        if key == "when":
+            if not isinstance(v, str) or v not in r.hang_when:
+                return _ABSENT
+            always = v == "always"
+        elif key == "clear":
+            if not isinstance(v, list) or not all(isinstance(n, str) for n in v):
+                return _ABSENT
+            clear = list(v)
+        else:
+            return _ABSENT
+    return (always, clear)
+
+
+def _cells(part) -> List[Vec3]:
+    """The middle of each filled cell of a part, in its own space, y, then z, then x."""
+    out: List[Vec3] = []
+    w, h, d = part.size.w, part.size.h, part.size.d
+    for y in range(min(h, len(part.voxels))):
+        layer = part.voxels[y]
+        for z in range(min(d, len(layer))):
+            row = layer[z]
+            for x in range(min(w, len(row))):
+                if row[x] != AIR:
+                    out.append(Vec3(x + 0.5, y + 0.5, z + 0.5))
+    return out
+
+
+def _inside(placed: Placement, size, point: Vec3, margin: float) -> bool:
+    """Whether a point is inside the rounded shape of a part placed at `placed`: the ellipsoid
+    filling its box, drawn in by `margin` of its voxels (the game's FigureHang.Inside)."""
+    sx, sy, sz = placed.scale
+    if abs(sx) < 1e-6 or abs(sy) < 1e-6 or abs(sz) < 1e-6:
+        return False
+    q = placed.world.quat
+    pos = placed.world.pos
+    v = quat_rotate_vec3(Quat(-q.x, -q.y, -q.z, q.w), Vec3(point[0] - pos[0], point[1] - pos[1], point[2] - pos[2]))
+    lx = v[0] / sx + placed.pivot[0]
+    ly = v[1] / sy + placed.pivot[1]
+    lz = v[2] / sz + placed.pivot[2]
+    hx, hy, hz = size.w / 2.0, size.h / 2.0, size.d / 2.0
+    mx = max(0.25, hx - margin / abs(sx))
+    my = max(0.25, hy - margin / abs(sy))
+    mz = max(0.25, hz - margin / abs(sz))
+    a, b, c = (lx - hx) / mx, (ly - hy) / my, (lz - hz) / mz
+    return a * a + b * b + c * c < 1.0
+
+
+def hang_notes(body: Body) -> List[str]:
+    """What the body says of its hanging parts that the game cannot do as said (rules 3.3): a part
+    that hangs from nothing, a clear naming no other part, and a part starting inside what it keeps
+    clear of (the game's BodyCheck.HangNotes)."""
+    hangs = body.extensions()[4]
+    if not hangs:
+        return []
+    model = body.model
+    at = {p.name: p for p in model.placements(None)}
+    parents = dict(body.parts)
+    notes: List[str] = []
+    for part, _always, clear in hangs:
+        w = at.get(part)
+        if w is None:
+            continue
+        if parents.get(part) is None:
+            notes.append(f"part {part}: hangs from nothing, being the part everything hangs from, so it does not hang "
+                         "(rules 3.3)")
+            continue
+        cells = _cells(model.project.parts[part].part)
+        said = set()
+        for name in clear:
+            if name in said:
+                continue
+            said.add(name)
+            other = at.get(name)
+            if name == part or other is None:
+                notes.append(f"part {part}: its clear names {name}, which is no other part of the body, and is left out "
+                             "(rules 3.3)")
+                continue
+            size = model.project.parts[name].part.size
+            inside = sum(1 for c in cells if _inside(other, size, w.to_world(c), body.rules.hang_margin))
+            if inside > 0:
+                notes.append(f"part {part} starts inside {name}, which it keeps clear of: {inside} of its {len(cells)} "
+                             f"cells are inside {name}'s rounded shape at rest, and the game never pushes them out of it "
+                             "(rules 3.3)")
+    return notes
+
+
 def _step_place(value) -> Optional[float]:
     if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 1:
         return float(value)
@@ -576,17 +688,11 @@ def _pitched(pose: Pose, by: float) -> Pose:
     return Pose(Vec3(pose.rot[0] + by, pose.rot[1], pose.rot[2]), pose.pos, pose.scale, pose.visible)
 
 
-def _to_local(placed: Placement, world: Vec3) -> Vec3:
+def _along(placed: Placement, way: Vec3) -> Vec3:
+    """A way in the world, along the placed part's axes as it is turned: its turn undone and its
+    scale left out, so the way keeps its length in the world's voxels."""
     q = placed.world.quat
-    back = quat_rotate_vec3(Quat(-q.x, -q.y, -q.z, q.w), Vec3(
-        world[0] - placed.world.pos[0], world[1] - placed.world.pos[1], world[2] - placed.world.pos[2]))
-    return Vec3(placed.pivot[0] + back[0] / placed.scale[0],
-                placed.pivot[1] + back[1] / placed.scale[1],
-                placed.pivot[2] + back[2] / placed.scale[2])
-
-
-def _distance(a: Vec3, b: Vec3) -> float:
-    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
+    return quat_rotate_vec3(Quat(-q.x, -q.y, -q.z, q.w), way)
 
 
 # --- first person --------------------------------------------------------------------------
@@ -800,7 +906,7 @@ def mouth_rule(body: Body, notes: List[str], bites: List[Dict]) -> None:
         if animation is None:
             continue
         best, at = float("inf"), 0.0
-        local, mouth = Vec3(0.0, 0.0, 0.0), face
+        off = Vec3(0.0, 0.0, 0.0)
         ticks = max(1, int(round(animation.duration * rules.hz)))
         for k in range(ticks + 1):
             t = min(animation.duration, k / rules.hz)
@@ -811,20 +917,21 @@ def mouth_rule(body: Body, notes: List[str], bites: List[Dict]) -> None:
             placed = body.placement(pose, head)
             if placed is None:
                 return
-            m = face
             if socket:
                 frame = body.model.published_socket_frame(rules.mouth_socket, pose)
                 if frame is None:
                     return
-                m = _to_local(placed, frame.pos)
-            g = _to_local(placed, grip.pos)
-            d = _distance(g, m)
+                m = frame.pos
+            else:
+                m = placed.to_world(face)
+            g = _along(placed, Vec3(grip.pos[0] - m[0], grip.pos[1] - m[1], grip.pos[2] - m[2]))
+            d = math.sqrt(g[0] ** 2 + g[1] ** 2 + g[2] ** 2)
             if d < best:
-                best, at, local, mouth = d, t, g, m
+                best, at, off = d, t, g
 
-        sideways = local[0] - mouth[0]
-        front = mouth[2] - local[2]
-        below = mouth[1] - local[1]
+        sideways = off[0]
+        front = -off[2]
+        below = -off[1]
         bites.append({"clip": clip, "part": head, "mouth": "socket" if socket else "face", "time": round4(at),
                       "sideways": round4(sideways), "front": round4(front), "below": round4(below),
                       "distance": round4(best)})
@@ -1256,10 +1363,18 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
                 "drawnArrow": None,
             },
         }
-    hand = rules.hand in body.sockets
+    # The hand as the game holds by it: a published socket whose part declares no such socket is no
+    # socket at all, so what the body holds floats.
+    resolved = model.socket_frames()
+    hand = rules.hand in resolved
     clips_rule(body, hand, findings, notes)
     lengths_rule(body, findings)
     notes.extend("the game's own fields (rules 3.1): " + p for p in body.extensions()[2])
+    notes.extend(hang_notes(body))
+    for socket, published in body.sockets.items():
+        if socket not in resolved:
+            notes.append(f"the published socket {socket} names {published.socket} on {published.part}, which declares "
+                         "no such socket: nothing hangs on it (rules 4)")
     if hand:
         mouth_rule(body, notes, bites)
         notes.extend(first_person_notes(body, carry_across_the_look(body)))

@@ -100,6 +100,14 @@ The numbers are in `body-profile.json`, written by the game from its own code; t
   default, lights each face by its facing. A part that says none is lit as the part it hangs on,
   by that part's surface, so eyes and a mouth on a smooth head say nothing; a part with its own
   rounded shape says its own. For one look, give every such part the same style.
+- **Hanging parts** (section 3.3): `"hang": {"clear": ["torso"]}` on long hair hung on the head
+  by its top (its pivot at the nape, one row of cells above it inside the cap) makes the game
+  hang it at its rest slant after every clip, wherever the head turns, and swing it out of the
+  parts `clear` names. `"when": "upright"` (the default) leaves it to the body's own `lie` and
+  `sleep` clips when the body lies down; `"when": "always"` hangs it lying down too, down onto the
+  floor or bed and no further. Do not key such a part against the head in `look`. This kit's
+  pictures draw it as the clips leave it; the game hangs it. A note names a hanging part that
+  starts inside a part it clears.
 
 ## Reading the check
 
