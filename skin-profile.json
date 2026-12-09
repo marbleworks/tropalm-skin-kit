@@ -253,6 +253,54 @@
       "fallback": null,
       "without": "nothing of it moves as it talks"
     },
+    "face_hurt": {
+      "with": null,
+      "layer": "face",
+      "loop": false,
+      "length": {
+        "seconds": 1,
+        "world": false,
+        "what": "the standard skin's; the skin's own is free"
+      },
+      "fallback": null,
+      "without": "no face is made when it is struck"
+    },
+    "face_happy": {
+      "with": null,
+      "layer": "face",
+      "loop": false,
+      "length": {
+        "seconds": 1,
+        "world": false,
+        "what": "the standard skin's; the skin's own is free"
+      },
+      "fallback": null,
+      "without": "no face is made when it says a line in delight, cheers or claps"
+    },
+    "face_angry": {
+      "with": null,
+      "layer": "face",
+      "loop": false,
+      "length": {
+        "seconds": 1,
+        "world": false,
+        "what": "the standard skin's; the skin's own is free"
+      },
+      "fallback": null,
+      "without": "no face is made when it says a line angrily"
+    },
+    "face_sad": {
+      "with": null,
+      "layer": "face",
+      "loop": false,
+      "length": {
+        "seconds": 1,
+        "world": false,
+        "what": "the standard skin's; the skin's own is free"
+      },
+      "fallback": null,
+      "without": "no face is made when it says a line sadly"
+    },
     "cast": {
       "with": "hand-r",
       "layer": "once",
@@ -440,7 +488,14 @@
         "clock": "how far open the mouth is, 0 shut to 1 open all the way, following the voice",
         "what": "at 0 the face is as at rest"
       },
-      "what": "laid last, over every other layer, blink then talk: rot and pos added and scale multiplied as the look's are, and visible taken where the clip keys it; a part shown only by a face clip is hidden at rest (\"visible\": false); an empty clip (\"parts\": {}) is one, for a skin with no face to move"
+      "expressions": {
+        "face_hurt": "played once through from each blow the body takes, at the clip's own length, from its start again at the next blow",
+        "face_happy": "looped from its start while the body says a line in the tone delighted, gone when the line has been said; and once through from the start of a joyful emote (clap, cheer), at the clip's own length, gone when the emote ends",
+        "face_angry": "looped from its start while the body says a line in the tone angry, gone when the line has been said",
+        "face_sad": "looped from its start while the body says a line in the tone sad, gone when the line has been said",
+        "what": "one at a time: the face when struck, over the face of the line being said, over the face of an emote; laid last of all, for the eyes: while it plays the body does not blink, asleep or not, and the blink is not laid on the parts it keys, which are drawn as it keys them; it is not laid on any part the talk keys, which the talk moves as always, so a mouth stays the talk's; a skin without one makes no face then, and nothing plays in its place"
+      },
+      "what": "laid last, over every other layer, blink then talk, then an expression: rot and pos added and scale multiplied as the look's are, and visible taken where the clip keys it; a part shown only by a face clip is hidden at rest (\"visible\": false); an empty clip (\"parts\": {}) is one, for a skin with no face to move"
     }
   ],
   "sockets": {

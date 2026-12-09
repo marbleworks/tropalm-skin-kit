@@ -80,6 +80,16 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   eyes, an open mouth -- is a part of its own with `"visible": false` on it (hidden at rest, so
   no picture and no other clip shows it) that the clip shows. A skin with nothing to move
   still has both, empty: `{"duration": 1.0, "loop": false, "parts": {}}`.
+- **Expressions** are four face clips, for the eyes: `face_hurt`, played once through from each
+  blow the body takes; `face_happy`, `face_sad` and `face_angry`, looped while the body says a line in
+  the tone `delighted`, `sad` or `angry` (and `face_happy` once through from the start of a cheer
+  or a clap). The body's own face is its ease. One at a time: hurt, then
+  the line's, then the emote's. Laid last of all: the body does not blink while one plays, `blink`
+  is not laid on the parts it keys, and it is not laid on the parts `talk` keys, so the mouth stays
+  the voice's: key only the eyes. Draw what it shows as a hidden part, like the shut eyes, and hide
+  the open eyes in it. A skin without one makes no face then; nothing stands in for it. A skin with
+  no such face to make has the clip empty, `{"duration": 1.0, "loop": false, "parts": {}}`, and
+  blinks and talks through it.
 - **Eating and drinking** bring the `hand-r` grip to the mouth. A skin whose mouth is not the
   middle of its face (a beak's tip, a snout) may publish a socket named `mouth` there. Where the
   grip is off the mouth, the check says so in a note.

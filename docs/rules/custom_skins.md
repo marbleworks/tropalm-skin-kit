@@ -244,6 +244,10 @@ rest pose (a base clip), or does nothing (a one-shot or a hands clip).
 | `look_hold` | the same, something held (5.2) | last | 1.8 | `look` | `hand-r` only |
 | `blink` | a blink every few seconds, held at its middle while the body sleeps or lies (5.3) | face, last of all | the body's own (0.15) | the eyes never shut | every skin |
 | `talk` | always: its clock is how far open the mouth is (5.3) | face, last of all | **1.0** | nothing of it moves as it talks | every skin |
+| `face_hurt` | each blow the body takes, once through from the blow, from its start again at the next (5.3) | face, over `blink`, for the eyes | its own | no face is made | every skin |
+| `face_happy` | a line said `delighted`, looped while it is said; a cheer or a clap, once through from its start, gone when the emote ends (5.3) | face, over `blink`, for the eyes | its own | no face is made | every skin |
+| `face_angry` | a line said `angry`, looped while it is said (5.3) | face, over `blink`, for the eyes | its own | no face is made | every skin |
+| `face_sad` | a line said `sad`, looped while it is said (5.3) | face, over `blink`, for the eyes | its own | no face is made | every skin |
 
 **No clip is required, and every clip is worth making.** Each is played by something a person or
 a companion does in play; a skin without one does not do that motion: it stands still where it
@@ -352,6 +356,25 @@ voice; a `talk` of another length is a warning.
 Cuboidy 0.13): the shut eyes a blink swaps in, an open mouth. Hidden, it is in no picture and in
 no other clip, so tools draw one face and not two stacked. A skin with no face to move has both
 clips empty (`"parts": {}`).
+
+**`face_hurt`, `face_happy`, `face_angry` and `face_sad` are expressions**, and they are for
+the eyes: the face a body makes when it is struck, and its joy, anger and sorrow. The body's own
+face, with none of them, is its ease. `face_hurt` is played once through from each blow the body
+takes, at its own length, and from its start again at the next. The other three follow the tone
+a line is said in (the `talk` tool's `tone`): a line said `delighted` makes `face_happy`, one said
+`sad` `face_sad` and one said `angry` `face_angry`, looped from the line's start for as long as it is said, from its
+first sentence to its last; the other tones (`shouted`, a warning, not anger; `whispered`,
+`tired`, `serious`) and a line with none make no face.
+`face_happy` is also played once through from the start of a cheer or a clap (not a wave, a
+greeting), gone when the emote ends. One at a time: the struck face, over the line's, over the
+emote's. It is laid last of all, for the eyes: while it plays the body does not blink, asleep or
+not, and `blink` is not laid on the parts it keys, which are drawn as it keys them; it is not laid
+on any part `talk` keys, which `talk` moves as always, so the mouth stays the voice's. Draw what
+it shows as the shut eyes are drawn, a part of its own hidden at rest, and hide in it what it
+covers (the open eyes); key only the eyes. A skin without one makes no face then: nothing plays
+in its place, and the check warns of it as of every clip missing. A skin with no such face to
+make has the clip empty (`"parts": {}`), and blinks and talks through it as if there were none;
+the standard skin's are empty, its chosen face kept as it is.
 
 ## 6. Idle
 
