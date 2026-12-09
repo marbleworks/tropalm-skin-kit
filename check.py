@@ -10,8 +10,10 @@ what first person shows of what the body holds and of what holds it, against the
 body's, and an arrow drawn far off where the body looks (a line of the card too). Only a skin
 that does not work is a fault: one past a limit, which the game draws as the standard skin. A
 clip the game plays missing is a warning, every one alike: that motion does not play (clips "with"
-hand-r only on a skin that publishes it). A clip whose length is not the world's is a warning.
-Everything else is a note, and a skin is never refused.
+hand-r only on a skin that publishes it). A clip whose length is not the world's is a warning. So
+are two parts that keep their places to each other, drawn at once, laying faces of different
+colours on one plane where they overlap (rules 5.4, a face of plates). Everything else is a note,
+and a skin is never refused.
 
 The posing is the game's animator's: the base clip whole, a one-shot laid over it for each of
 rot, pos, scale and visible it keys, the look while holding added at the pitch (each Euler angle
@@ -148,6 +150,7 @@ class Rules:
         self.arrow_at = arrow["at"]
         self.arrow_in_the_hold = Vec3(*arrow["arrowInTheHold"])
         self.arrow_max_off = arrow["maxOff"]
+        self.plate_steps = profile["checks"]["samePlane"]["stepsPerVoxel"]
         ext = profile["extensions"]
         self.namespace = ext["namespace"]
         self.first_person_field = "firstPerson"
@@ -1024,6 +1027,156 @@ def arrow_note(body: Body, arrow: Mapping) -> str:
             f"{toward} where the body looks, where the standard skin's points where it looks; to bring it " + fix)
 
 
+# --- the same plane (rules 5.4) --------------------------------------------------------------
+
+
+def _planes_of(model: CuboidyModel, placed: Placement) -> Dict[Tuple[int, int, int], List[Tuple[float, ...]]]:
+    """A part's faces at rest, by the plane each lies on: its axis, which way it faces, and where
+    along the axis in ten-thousandths of a voxel; each face the box it covers on the other two axes,
+    and its colour and opacity."""
+    planes: Dict[Tuple[int, int, int], List[Tuple[float, ...]]] = {}
+    try:
+        mesh = model.build_mesh(placed.name)
+    except KeyError:
+        return planes
+    p, n, rgb, alpha = mesh.positions, mesh.normals, mesh.colors, mesh.alphas
+    for v in range(0, len(p) // 3 - 3, 4):
+        way = placed.normal_to_world(Vec3(n[v * 3], n[v * 3 + 1], n[v * 3 + 2]))
+        w = (way.x, way.y, way.z)
+        axis = -1
+        for k in range(3):
+            if abs(w[k]) > 1 - 1e-6:
+                axis = k
+        if axis < 0:
+            continue
+        corners = []
+        for c in range(4):
+            at = placed.to_world(Vec3(p[(v + c) * 3], p[(v + c) * 3 + 1], p[(v + c) * 3 + 2]))
+            corners.append((at.x, at.y, at.z))
+        u, s = (axis + 1) % 3, (axis + 2) % 3
+        along = (corners[0][axis] + corners[1][axis] + corners[2][axis] + corners[3][axis]) / 4
+        key = (axis, 1 if w[axis] > 0 else -1, int(round(along * 10000)))
+        planes.setdefault(key, []).append((min(c[u] for c in corners), max(c[u] for c in corners),
+                                           min(c[s] for c in corners), max(c[s] for c in corners),
+                                           rgb[v * 3], rgb[v * 3 + 1], rgb[v * 3 + 2], alpha[v]))
+    return planes
+
+
+def _overlap(a, b) -> bool:
+    """Whether any face of one list covers some of any face of the other in another colour or
+    opacity: where the two are one colour, it looks the same whichever shows."""
+    eps = 1e-6
+    for f in a:
+        for g in b:
+            if min(f[1], g[1]) - max(f[0], g[0]) > eps and min(f[3], g[3]) - max(f[2], g[2]) > eps                     and f[4:] != g[4:]:
+                return True
+    return False
+
+
+def _key_times(clip) -> List[float]:
+    """A clip's start, its end and every instant one of its parts is keyed, in order."""
+    keyed = {0.0, float(clip.duration)}
+    for track in clip.parts.values():
+        for key in track.keys:
+            try:
+                t = float(key)
+            except ValueError:
+                continue
+            if math.isfinite(t):
+                keyed.add(t)
+    return sorted(keyed)
+
+
+def _shared(a, b):
+    """The first plane, in order of axis, way and place, on which faces of the two overlap in
+    different colours, or None."""
+    for plane in sorted(a):
+        if plane in b and _overlap(a[plane], b[plane]):
+            return plane
+    return None
+
+
+def _keep_places(parent_of: Mapping[str, Optional[str]], moved: set, a: str, b: str) -> bool:
+    """Whether no clip turns, moves or scales either part, or a part between it and the part both
+    hang from."""
+    above = []
+    at = a
+    while at is not None and at not in above:
+        above.append(at)
+        at = parent_of.get(at)
+    common = None
+    at = b
+    while at is not None:
+        if at in above:
+            common = at
+            break
+        if at in moved:
+            return False
+        at = parent_of.get(at)
+    at = a
+    while at is not None and at != common:
+        if at in moved:
+            return False
+        at = parent_of.get(at)
+    return True
+
+
+def same_planes(body: Body) -> List[Dict]:
+    """Every pair of parts that keep their places to each other (no clip turns, moves or scales
+    either, or a part between it and the part both hang from), can be drawn at once (both shown at
+    rest, or at one instant of one clip, each clip alone), and lay faces of different colours (or
+    opacities) on one plane, facing one way, where they overlap, read at rest."""
+    model = body.model
+    order = [name for name, _ in body.parts]
+    parent_of: Dict[str, Optional[str]] = {}
+    for name, parent in body.parts:
+        parent_of.setdefault(name, parent)
+    moved = set()
+    for clip in model.clips.values():
+        for part, track in clip.parts.items():
+            if any(k.rot is not None or k.pos is not None or k.scale is not None for k in track.keys.values()):
+                moved.add(part)
+    rest = {placed.name: _planes_of(model, placed) for placed in model.placements(None)}
+    pairs = []
+    for i in range(len(order)):
+        for j in range(i + 1, len(order)):
+            a, b = rest.get(order[i]), rest.get(order[j])
+            if a is None or b is None or not _keep_places(parent_of, moved, order[i], order[j]):
+                continue
+            plane = _shared(a, b)
+            if plane is not None:
+                pairs.append((order[i], order[j], plane))
+    if not pairs:
+        return []
+    instants = [(None, None, {n for n in order if model.rest_visible(n)})]
+    for name, clip in model.clips.items():
+        for t in _key_times(clip):
+            pose = sample_animation(clip, t, model.rest_visible)
+            instants.append((name, t, {n for n in order if (pose[n].visible if n in pose else model.rest_visible(n))}))
+    found = []
+    for first, second, (axis, sign, at) in pairs:
+        for clip, time, shown in instants:
+            if first in shown and second in shown:
+                found.append({"first": first, "second": second, "clip": clip, "time": time,
+                              "axis": "xyz"[axis], "facing": "+" if sign > 0 else "-", "at": at / 10000.0})
+                break
+    return found
+
+
+def same_plane_rule(body: Body, into: List[Dict]) -> None:
+    rules = body.rules
+    for pair in same_planes(body):
+        into.append(finding(
+            "warning", "same-plane", pair["first"], pair["clip"], pair["time"],
+            f"{pair['first']} and {pair['second']} are drawn at once and lay faces facing {pair['facing']}{pair['axis']} "
+            f"on the plane {pair['axis']} = {number(pair['at'], 2)} where they overlap, so which of them shows there is "
+            "the order the screen draws them in",
+            "no two parts drawn at once lay faces on one plane where they overlap",
+            f"stand the one that should show a step of 1/{rules.plate_steps} of a voxel (about "
+            f"{number(1 / rules.plate_steps / rules.voxels_per_block * 1000, 0)} mm) in front of the other, or hide one "
+            "while the other shows", "5.4", rules))
+
+
 def phrases_of(findings: List[Dict]) -> List[Dict]:
     def key(name: str) -> str:
         return "ui.agents.skin_check." + name
@@ -1035,6 +1188,9 @@ def phrases_of(findings: List[Dict]) -> List[Dict]:
         args = clip_keys(rule)
         if args:
             out.append({"severity": severity, "key": key(name), "args": args})
+    planes = sum(1 for f in findings if f["rule"] == "same-plane")
+    if planes:
+        out.append({"severity": "warning", "key": key("same_plane"), "args": [number(planes, 0)]})
     return out
 
 
@@ -1348,6 +1504,7 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
     hand = rules.hand in resolved
     clips_rule(body, hand, findings)
     lengths_rule(body, findings)
+    same_plane_rule(body, findings)
     notes.extend("the game's own fields (rules 3.1): " + p for p in body.extensions()[2])
     notes.extend(hang_notes(body))
     for socket, published in body.sockets.items():

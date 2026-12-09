@@ -42,7 +42,7 @@ exactly as it was loaded.
 ## 2. Size against the box
 
 The body is drawn over a person's collision box, which does not change with the model
-(`AgentDefaults`): **10 wide, 28.8 tall, 9.6 deep** in voxels (0.625 x 1.8 x 0.6 blocks). The
+(`tropalm:agent` in `content/tropalm/entities.json`): **10 wide, 28.8 tall, 9.6 deep** in voxels (0.625 x 1.8 x 0.6 blocks). The
 **eye is at 21.6** (1.35 blocks) on the body's own vertical axis, and the first-person camera
 stands there, not in the model's head. Crouching, the box is 23.2 tall and the eye comes down
 by the same 5.6.
@@ -79,7 +79,7 @@ looks at part names.
 | `foot-r`, `foot-l` | **Footsteps**, on a skin that gives no part a `stepAt` (3.1): the walk puts the right down at the start of its stride and the left halfway, and the step sounds from the ground under that foot (`FigureRig.DefaultSteps`). Each one the body has sounds |
 | `torso`, `hips`, `arm-*`, `forearm-*`, `thigh-*`, `shin-*`, `foot-*` | **Clothes** hang on these, unless the body dresses itself (an `outfit` region, section 8) |
 | `arm-r` | **The game turns it with the look** while the body stands, walks or falls, if `hand-r` hangs under it and the body's look clips move nothing from `hand-r`'s part up (`FigureRig.TurnsArmWithLook`), as the person's. A held block raised before the eye in first person and a blow's flinch turn it on any skin |
-| `held_<item>` | A **seat**: where that item is hung instead of the hand (`held_bow`, `held_guitar`; `HeldItemRoute.SeatOf`). Under a part a hand socket is on, it holds the item whenever it is held; anywhere else, only while it is played or drawn |
+| `held_<item>` | A **seat**: where that item is hung instead of the hand (`held_bow`, `held_guitar`; `HeldItemRoute.SeatOf`). Under a part a hand socket is on, it holds the item whenever it is held; anywhere else, only while a clip that plays, draws or carries the item plays (`play`, `draw`, `hold_<item>`), and that clip puts the seat where the hand holding the item is |
 | `hair...`, `outfit...` | The body's own hair and outfit sets; the game then hangs none of its own |
 
 ### 3.1 Saying it on the part
@@ -202,7 +202,10 @@ loads all the same.
 - **Turn the socket so that in the carry its +Y is up and its -Z forward**: items are drawn as
   held, so a socket standing straight stands every item straight.
 - **The carry** is `idle_hold`, `walk_hold` and `fall_hold` if the body has them, and `idle`,
-  `walk` and `fall` while it holds something if not (5).
+  `walk` and `fall` while it holds something if not (5). **A skin carries an item its own way**
+  with a clip named `hold_<item>` (`hold_bow` for the bow): laid on the hands, over the carry,
+  while it holds that item and its hands do nothing else with it, so it keys only what carries
+  the item, and a seat for it (3) holds the item while it plays.
 - **What is held follows the look** by the body's own `look_hold` (5.2), or by `look` without
   one; on a skin whose hand hangs under `arm-r`, by the game turning that arm (section 3).
 - **First person shows the parts the body marks `firstPerson` (3.1)**, or, where it marks none,
@@ -237,6 +240,7 @@ rest pose (a base clip), or does nothing (a one-shot or a hands clip).
 | `wave`, `clap`, `cheer` | the emotes, from the wheel or a companion | hands | 1.6, 1.6, 1.5 | the arms go on walking | every skin |
 | `cast`, `reel` | a fishing rod cast and pulled in | one-shot | 0.5, 0.35 | nothing moves | `hand-r` only |
 | `draw` | a bow drawn and loosed, once through | hands | 1.0, full draw at 0.5, when the arrow leaves; held at 0.5 while a person keeps the button down (BOW-RELEASE1, 2026-12-05) | the arms go on walking | `hand-r` only |
+| `hold_bow` | a bow carried, the hands free of anything else: the carry the draw starts from and ends on | hands loop | any | it carries the bow in `idle_hold` like anything it holds | `hand-r` only |
 | `play`, `pluck` | playing the guitar, each note | hands loop, one-shot | 1.0, 0.18 | the arms go on walking | `hand-r` only |
 | `throw` | a spear wound up and thrown, once through: the arm up with the spear over the head, tip ahead, then forward over the shoulder and back to the carry (`ThrowComponent`) | hands | 1.0, wound up full at 0.5, when the spear leaves; held at 0.5 while a person keeps the button down (SPEAR-CHARGE1, 2026-12-06) | the arms go on walking | `hand-r` only |
 | `crouch` | crouching (5.1) | over every layer above, under the look | one instant | squashed to the crouched box's height | every skin |
@@ -267,6 +271,16 @@ that it differ. Make each one its own only where the body would look wrong in th
 `play` and `pluck` move what holds, and the item moves with it. A seat is how a skin poses the
 item apart from the hand (the guitar across the chest, the bow turned at the wrist); it is the
 body's choice, not asked for. On a skin with neither they float (4).
+
+**A skin may carry the bow its own way and draw it from there**: `hold_bow` carries it, and a
+`held_bow` seat on the body rather than under a forearm (3) is placed by `hold_bow` and `draw`
+where the hand holding the bow is, key by key (`pos` and `rot`), so the bow may pass from one
+hand to the other. The standard skin carries it low at its right side pointing forward, its
+string toward the body; as it raises it, the left hand takes it, the right draws the string to
+the right jaw, and the bow stands to the right of the crosshair with its top 15 degrees to the
+right. While a bow is drawn both hands are fists, wherever its seat is. **Make `draw` start and
+end on `hold_bow`'s pose**, and finish coming down by 0.9 s: the game ends the draw half a
+second after the arrow leaves and lays `hold_bow` again at once.
 
 **On `hand-r` the bow is carried upright**: its string outside the fist (`+X`) and its arrow
 pointing left (`-X`) while the socket is turned as the carry asks (4), since the bow is drawn as
@@ -324,6 +338,10 @@ clips draw while the body crouches, eased in and out over 0.12 s. A key's `rot` 
 - **Keep the head facing where it faced**: a skin that leans forward turns its head back by as
   much.
 
+**A body drawing a bow keeps its upper body up**: the torso and what hangs under it take the
+crouch only by the share of the look the torso does not carry (`FigureRig.CrouchShareOf`), so the
+arrow leaves along the look crouched as standing, the legs and hips crouching as ever.
+
 **A skin without `crouch` is squashed to the crouched box** about the ground it stands on.
 What it holds is not squashed.
 
@@ -371,10 +389,47 @@ emote's. It is laid last of all, for the eyes: while it plays the body does not 
 not, and `blink` is not laid on the parts it keys, which are drawn as it keys them; it is not laid
 on any part `talk` keys, which `talk` moves as always, so the mouth stays the voice's. Draw what
 it shows as the shut eyes are drawn, a part of its own hidden at rest, and hide in it what it
-covers (the open eyes); key only the eyes. A skin without one makes no face then: nothing plays
+covers (the open eyes); key only the eyes and what lies on them (a tear; 5.4). A skin without one makes no face then: nothing plays
 in its place, and the check warns of it as of every clip missing. A skin with no such face to
 make has the clip empty (`"parts": {}`), and blinks and talks through it as if there were none;
 the standard skin's are empty, its chosen face kept as it is.
+
+### 5.4 A face of plates
+
+**Draw a face as thin plates laid on a whole head**, each layer a step in front of the one under
+it, so the one in front shows: the order of the layers is the order of their depth, and nothing
+is cut out of the head to make room.
+
+- **The head stays whole.** Its face is skin all over; no cell of it is taken out for the eyes,
+  the mouth or the cheeks.
+- **Each drawing is a plate**: a part hung on the head, one cell deep, whose rest `scale` makes it
+  one step deep, holding only the drawing's own cells (the eyes' dark cells, a blush, a tear). The
+  head shows round it.
+- **The step is 1/32 of a voxel** (about 2 mm; a voxel is a sixteenth of a block), in the
+  package's own units, voxels, whatever the part's scale: a skin of half-size cells (`scale` 0.5)
+  steps a sixteenth of its own cell. Counting from the face: the cheeks (a blush) and the mouth one
+  step, the eyes two, a tear three. Why so little: a plate on the face's own plane is drawn or
+  hidden as the order the screen draws the two falls, which the maker cannot choose (filmed: one
+  such plate was hidden on a face and drawn on a chest); 1, 2 and 4 mm in front were drawn the
+  same in every frame at 1.3, 4 and 10 blocks, and 2 mm shows its edge as about a pixel from the
+  side at 0.8 blocks. The profile publishes the step as `checks.samePlane.stepsPerVoxel`.
+- **Never two plates of one layer shown at once.** The drawings of one layer (the open eyes, the
+  shut line, each expression's eyes) lie on one plane, so a clip that shows one hides the one it
+  replaces.
+- **How the face moves**: `blink` hides the open eyes' plate and shows the shut eyes', a line, the
+  head's skin round it; `talk` shows the mouth's plates over the skin; an expression hides the open
+  eyes and shows its own, and may show what lies on them, such as a tear on the layer above the
+  eyes; the cheeks are a plate of their own under the eyes, shown or hidden on their own.
+
+**The check warns** (`same-plane`, section 9) of two parts that keep their places to each other,
+can be drawn at once, and lay faces of different colours (or opacities) on one plane, facing one
+way, where they overlap. Two parts keep their places to each other when no clip turns, moves or
+scales either of them, or a part between it and the part both hang from; parts that move against
+each other cross each other's planes in passing and are not looked at. Two parts can be drawn at
+once when both are shown at rest, or at one instant of one clip (its start, its end and every
+instant it keys), a part the clip does not key at its rest visibility; each clip is read alone.
+Faces of one colour are passed over: whichever shows, it looks the same. The planes are read at
+rest, as the game meshes and places each part.
 
 ## 6. Idle
 
@@ -438,8 +493,10 @@ while wearing your skin is kept for your skin alone (`AuthoredRosterStore.WearBo
    - **Fault**: a skin that does not work: a limit the skin is past (2.1), when it is drawn as
      the standard skin and nothing else is checked. The card wears the warning triangle.
    - **Warning**: a clip the game plays missing (5), each one alike: that motion
-     does not play; and a length that is not the world's (5): the food stays in the hand after
-     the clip, or the motion is cut. The card wears the (i).
+     does not play; a length that is not the world's (5): the food stays in the hand after
+     the clip, or the motion is cut; and two parts that keep their places to each other, drawn at
+     once, laying faces of different colours on one plane where they overlap (5.4): which shows
+     there is the order the screen draws them in. The card wears the (i).
    - **Note**: the food off the mouth at the bite (7);
      the part the body looks with turning over
      the idle (6); a part that hangs from nothing, a `clear` naming no other part, and the cells

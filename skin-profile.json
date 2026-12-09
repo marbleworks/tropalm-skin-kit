@@ -385,6 +385,18 @@
       "fallback": null,
       "without": "the arms go on walking while it draws a bow"
     },
+    "hold_bow": {
+      "with": "hand-r",
+      "layer": "hands",
+      "loop": true,
+      "length": {
+        "seconds": 1,
+        "world": false,
+        "what": "the standard skin's; the skin's own is free"
+      },
+      "fallback": null,
+      "without": "it carries the bow in \"idle_hold\" like anything it holds"
+    },
     "play": {
       "with": "hand-r",
       "layer": "hands",
@@ -513,7 +525,7 @@
   },
   "seats": {
     "prefix": "held_",
-    "what": "a part named held_<item> holds that item instead of the hand: whenever it is held when the part hangs under a part a hand socket is on, otherwise only while it is played or drawn"
+    "what": "a part named held_<item> holds that item instead of the hand: whenever it is held when the part hangs under a part a hand socket is on, otherwise only while a clip that uses or carries the item plays (draw, play, hold_<item>), which places it where the hand holding the item is"
   },
   "heldItem": {
     "packageScale": 0.5,
@@ -618,10 +630,14 @@
           0,
           -1
         ],
-        "off": 0.0008
+        "off": 0.0003
       },
       "maxOff": 20,
       "what": "at full draw (\"draw\" at its time, laid over \"idle_hold\", looking level) the bow hangs on the seat, or else on the socket, turned as it is there, and the arrow on its string points arrowInTheHold in that frame; past maxOff degrees from where the body looks (-z) the check tells it in a note and a line of the card; a skin with neither holds the bow floating, turned by the game, and is not measured"
+    },
+    "samePlane": {
+      "stepsPerVoxel": 32,
+      "what": "two parts drawn at once must not lay faces of different colours on one plane, facing the same way, where they overlap, as the package places them at rest; drawn at once: both shown at rest, or at one instant of one clip (its start, its end, every instant it keys), a part the clip does not key at its rest visibility; stepsPerVoxel: each thin plate of a face stands a step, this many to a voxel, in front of the layer under it"
     }
   },
   "footsteps": {

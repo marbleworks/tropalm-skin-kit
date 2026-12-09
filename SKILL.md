@@ -63,6 +63,12 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   `held_bow` seat at the grip while the limb comes up brings the arrow forward. The check notes
   an arrow that points more than `checks.drawnArrow.maxOff` degrees off where the body looks at
   full draw, and which way.
+- **Carrying the bow your own way**: a clip named `hold_bow` is laid on the hands while the bow
+  is held and not drawn; key the arm that carries it and a `held_bow` seat on the body (not under
+  a forearm) where that hand is. Such a seat holds the bow only while `hold_bow` or `draw` plays,
+  each placing it (`pos` and `rot`) where the hand holding it is, so the bow may pass to the other
+  hand on the way up. Start and end `draw` on `hold_bow`'s pose and be back on it by 0.9 s. While a
+  bow is drawn both hands are fists. A body drawing a bow keeps its upper body out of its `crouch`.
 - **Holding**: publish a socket named `hand-r` on whatever holds, turned so that in the carry its
   +Y is up and its -Z forward. What is held follows the body's `look_hold` (or `look`) clip.
   A skin with no `hand-r` (and no seat for the item) is fine too: the game shows what it holds
@@ -86,10 +92,17 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   or a clap). The body's own face is its ease. One at a time: hurt, then
   the line's, then the emote's. Laid last of all: the body does not blink while one plays, `blink`
   is not laid on the parts it keys, and it is not laid on the parts `talk` keys, so the mouth stays
-  the voice's: key only the eyes. Draw what it shows as a hidden part, like the shut eyes, and hide
-  the open eyes in it. A skin without one makes no face then; nothing stands in for it. A skin with
+  the voice's: key only the eyes and what lies on them (a tear). Draw what it shows as a hidden part,
+  like the shut eyes, and hide the open eyes in it. A skin without one makes no face then; nothing stands in for it. A skin with
   no such face to make has the clip empty, `{"duration": 1.0, "loop": false, "parts": {}}`, and
   blinks and talks through it.
+- **A face of plates** (section 5.4): keep the head whole, skin all over, and draw each part of the
+  face as a thin plate hung on the head, one cell deep and one step deep by its `scale`, a step in
+  front of the layer under it: the cheeks and the mouth one step, the eyes two, a tear three; the
+  one in front shows. A step is 1/32 of a voxel (`checks.samePlane.stepsPerVoxel` in the profile),
+  about 2 mm, whatever the part's scale. The plates of one layer lie on one plane, so a clip that
+  shows one hides the one it replaces. The check warns of two parts that keep their places to each
+  other and are drawn at once with faces of different colours on one plane where they overlap.
 - **Eating and drinking** bring the `hand-r` grip to the mouth. A skin whose mouth is not the
   middle of its face (a beak's tip, a snout) may publish a socket named `mouth` there. Where the
   grip is off the mouth, the check says so in a note.
