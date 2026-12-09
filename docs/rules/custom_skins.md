@@ -174,15 +174,9 @@ above it have carried its pivot. It follows the head's place, not its tilt.
   part as its clips pose it; the check names each in a note (9).
 - It is the same on every screen, from the pose alone, and costs a few microseconds a skin.
 
-The model itself may carry one field under its own `extensions.tropalm`:
-
-```json
-{"name": "my_body", "version": "0.12", "extensions": {"tropalm": {"profile": 4}}, "parts": [...]}
-```
-
-| field | value | what the game does with it |
-|---|---|---|
-| `profile` | a whole number from 1 up | **The version of the game's skin profile the skin was made against** (`version` in `skin-profile.json`), for whoever reads the skin. The check does not judge by it: a required clip missing is a warning whatever version a skin says (5, 9). Write the version the skin was made and checked against |
+The model itself carries none of the game's fields. A `profile` under its `extensions.tropalm`,
+the stamp skins carried until 2026-12-09, is passed over without a word; any other field there
+is named in a note (9).
 
 A value of the wrong type or out of range is left out (a `shade` lights its part `voxel`, 3.2), and so is a field the game does not
 read (a misspelt `firstperson` or `stepat`, or a part's field put on the model); the skin check
@@ -225,39 +219,40 @@ Clips are found by name. **Only the `_hold` variants fall back** (to the clip wi
 suffix, `LocomotionClips.Fallback`). Every other clip that is missing leaves the body in its
 rest pose (a base clip), or does nothing (a one-shot or a hands clip).
 
-| clip | when the game plays it | layer | length | if missing | |
+| clip | when the game plays it | layer | length | if missing | on |
 |---|---|---|---|---|---|
-| `idle` | standing still | base, loop | 4.0 | rest pose | required |
-| `walk` | moving over the ground; run faster with speed | base, loop | 0.8, right foot down at 0, left at half | slides at rest | required |
-| `fall` | off the ground | base, loop | 0.6 | rest pose in the air | required |
-| `idle_hold`, `walk_hold`, `fall_hold` | the same, something held | base, loop | as the base | the base clip | required with `hand-r` (4) |
-| `sidestep` | moving to the side or backward, blended into the walk | base, loop | 0.6 | the walk | required (4) |
-| `sidestep_hold` | the same, something held | base, loop | 0.6 | `sidestep` | required with `hand-r` (4) |
-| `sleep` | after two minutes of nothing | base, loop | 3.6 | stands at rest | required |
-| `lie` | in a bed | base, loop | 3.6 | stands at rest in the bed | required |
-| `attack` | every swing: a blow, a block broken | one-shot | 0.32 to 0.5 | nothing moves | required |
-| `use` | a use or an interact with no motion of its own: a block put down, a torch, a seed, a can, a lever, a door, a chest | one-shot | 0.25 or less | nothing moves | required (8) |
-| `eat` | a meal begun (`EatingComponent`) | one-shot | **1.3** (26 ticks) | nothing moves | required |
-| `drink` | a drink begun with something held | one-shot | **1.4** (28 ticks) | nothing moves | required |
-| `drink_hands` | a drink from the water with nothing held | hands | **1.4** | the arms go on walking | required |
-| `wave`, `clap`, `cheer` | the emotes, from the wheel or a companion | hands | 1.6, 1.6, 1.5 | the arms go on walking | required |
-| `cast`, `reel` | a fishing rod cast and pulled in | one-shot | 0.5, 0.35 | nothing moves | required with `hand-r` |
-| `draw` | a bow drawn and loosed, once through | hands | 1.0, full draw at 0.5, when the arrow leaves; held at 0.5 while a person keeps the button down (BOW-RELEASE1, 2026-12-05) | the arms go on walking | required with `hand-r` (4) |
-| `play`, `pluck` | playing the guitar, each note | hands loop, one-shot | 1.0, 0.18 | the arms go on walking | required with `hand-r` (4) |
-| `throw` | a spear wound up and thrown, once through: the arm up with the spear over the head, tip ahead, then forward over the shoulder and back to the carry (`ThrowComponent`) | hands | 1.0, wound up full at 0.5, when the spear leaves; held at 0.5 while a person keeps the button down (SPEAR-CHARGE1, 2026-12-06) | the arms go on walking | required with `hand-r` (7) |
-| `crouch` | crouching (5.1) | over every layer above, under the look | one instant | squashed to the crouched box's height | required (4) |
-| `look` | always: its clock is the pitch (5.2) | last | 1.8 | a part named `head` pitched up to 48 either way | required |
-| `look_hold` | the same, something held (5.2) | last | 1.8 | `look` | optional |
-| `blink` | a blink every few seconds, held at its middle while the body sleeps or lies (5.3) | face, last of all | the body's own (0.15) | the eyes never shut | required (5) |
-| `talk` | always: its clock is how far open the mouth is (5.3) | face, last of all | **1.0** | nothing of it moves as it talks | required (5) |
+| `idle` | standing still | base, loop | 4.0 | rest pose | every skin |
+| `walk` | moving over the ground; run faster with speed | base, loop | 0.8, right foot down at 0, left at half | slides at rest | every skin |
+| `fall` | off the ground | base, loop | 0.6 | rest pose in the air | every skin |
+| `idle_hold`, `walk_hold`, `fall_hold` | the same, something held | base, loop | as the base | the base clip | `hand-r` only |
+| `sidestep` | moving to the side or backward, blended into the walk | base, loop | 0.6 | the walk | every skin |
+| `sidestep_hold` | the same, something held | base, loop | 0.6 | `sidestep` | `hand-r` only |
+| `sleep` | after two minutes of nothing | base, loop | 3.6 | stands at rest | every skin |
+| `lie` | in a bed | base, loop | 3.6 | stands at rest in the bed | every skin |
+| `attack` | every swing: a blow, a block broken | one-shot | 0.32 to 0.5 | nothing moves | every skin |
+| `use` | a use or an interact with no motion of its own: a block put down, a torch, a seed, a can, a lever, a door, a chest | one-shot | 0.25 or less | nothing moves | every skin |
+| `eat` | a meal begun (`EatingComponent`) | one-shot | **1.3** (26 ticks) | nothing moves | every skin |
+| `drink` | a drink begun with something held | one-shot | **1.4** (28 ticks) | nothing moves | every skin |
+| `drink_hands` | a drink from the water with nothing held | hands | **1.4** | the arms go on walking | every skin |
+| `wave`, `clap`, `cheer` | the emotes, from the wheel or a companion | hands | 1.6, 1.6, 1.5 | the arms go on walking | every skin |
+| `cast`, `reel` | a fishing rod cast and pulled in | one-shot | 0.5, 0.35 | nothing moves | `hand-r` only |
+| `draw` | a bow drawn and loosed, once through | hands | 1.0, full draw at 0.5, when the arrow leaves; held at 0.5 while a person keeps the button down (BOW-RELEASE1, 2026-12-05) | the arms go on walking | `hand-r` only |
+| `play`, `pluck` | playing the guitar, each note | hands loop, one-shot | 1.0, 0.18 | the arms go on walking | `hand-r` only |
+| `throw` | a spear wound up and thrown, once through: the arm up with the spear over the head, tip ahead, then forward over the shoulder and back to the carry (`ThrowComponent`) | hands | 1.0, wound up full at 0.5, when the spear leaves; held at 0.5 while a person keeps the button down (SPEAR-CHARGE1, 2026-12-06) | the arms go on walking | `hand-r` only |
+| `crouch` | crouching (5.1) | over every layer above, under the look | one instant | squashed to the crouched box's height | every skin |
+| `look` | always: its clock is the pitch (5.2) | last | 1.8 | a part named `head` pitched up to 48 either way | every skin |
+| `look_hold` | the same, something held (5.2) | last | 1.8 | `look` | `hand-r` only |
+| `blink` | a blink every few seconds, held at its middle while the body sleeps or lies (5.3) | face, last of all | the body's own (0.15) | the eyes never shut | every skin |
+| `talk` | always: its clock is how far open the mouth is (5.3) | face, last of all | **1.0** | nothing of it moves as it talks | every skin |
 
-**Every clip the game ships a motion for is required**, but `look_hold`, which the standard
-body does not have. Each is played by something a person or a companion does in play; without
-one the body stands still where it should eat, swing or wave, or does what the column says in
-its place, which reads as a skin that was not made for the game. The clips marked "with
-`hand-r`" are played only with something in the hand: a skin with no `hand-r` holds what it
-holds floating in front of it (4), where those clips move nothing that holds it, so they are
-not asked of it. A skin without `hand-r` that has them plays them as any skin does.
+**No clip is required, and every clip is worth making.** Each is played by something a person or
+a companion does in play; a skin without one does not do that motion: it stands still where it
+should eat, swing or wave, or does what the "if missing" column says in its place, and it works
+all the same. The skin check gives every clip missing the same warning (9), so a maker sees each
+motion that is not there. The clips marked "`hand-r` only" are played with something in the
+hand: a skin with no `hand-r` holds what it holds floating in front of it (4), where those clips
+move nothing that holds it, so the check says nothing of them on it. A skin without `hand-r`
+that has them plays them as any skin does.
 
 **A clip may be a copy of another** where the same motion is right for the body: `idle_hold`
 the same as `idle` for a skin that carries in its beak, `sidestep` the same as `walk` for one
@@ -283,12 +278,9 @@ a line of the card (9), not a fault. A skin whose bow floats is not measured: th
 own `draw` (its limbs bend, the arrow sits on the string and leaves it), whether or not the
 body has a `draw` of its own, on a hand, a seat or floating.
 
-**A required clip missing is a warning, on every skin.** The motion does not play (the "if
-missing" column says what the body does instead), and the skin works, so it is not a fault,
-whatever profile version the skin says it was made against (3.1, `profile`). Each required clip
-was first asked for in a version of the game's skin profile (`requiredSince` in
-`skin-profile.json`; the 4, 5, 7 and 8 in the table above, 1 where none is written); an update
-that asks for a new clip, a new emote, puts a warning on every skin without it.
+**A clip missing is a warning, every one alike.** The motion does not play (the "if missing"
+column says what the body does instead), and the skin works, so it is not a fault. An update
+that plays a new clip, a new emote, puts that warning on every skin without it.
 
 - **A one-shot or a hands clip names only the parts it moves**; the parts it leaves out go on
   with the clip under it (`FigureAnimator.Lay`).
@@ -422,7 +414,7 @@ while wearing your skin is kept for your skin alone (`AuthoredRosterStore.WearBo
    prints these rules as data (`Tropalm.Godot/Kit/skin-profile.json`).
    - **Fault**: a skin that does not work: a limit the skin is past (2.1), when it is drawn as
      the standard skin and nothing else is checked. The card wears the warning triangle.
-   - **Warning**: a required clip missing (5), whatever version the skin says (3.1): that motion
+   - **Warning**: a clip the game plays missing (5), each one alike: that motion
      does not play; and a length that is not the world's (5): the food stays in the hand after
      the clip, or the motion is cut. The card wears the (i).
    - **Note**: the food off the mouth at the bite (7);

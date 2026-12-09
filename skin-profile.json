@@ -1,7 +1,7 @@
 {
   "format": "skin-profile",
-  "version": 8,
-  "about": "What a game asks of a skin a person wears: written by the game from its own code (Tropalm.Headless `skin profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive.",
+  "version": 9,
+  "about": "What a game asks of a skin a person wears: written by the game from its own code (Tropalm.Headless `skin profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive. Every clip under clips is one the game plays by name: none is required, a skin without one does not do that motion and its check says so in a warning, and one \"with\" hand-r is played, and told missing, only on a skin that publishes it.",
   "game": "tropalm",
   "rulesDoc": "docs/rules/custom_skins.md",
   "units": {
@@ -39,8 +39,7 @@
   },
   "clips": {
     "idle": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "base",
       "loop": true,
       "length": {
@@ -52,8 +51,7 @@
       "without": "it stands in its rest pose"
     },
     "walk": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "base",
       "loop": true,
       "length": {
@@ -65,8 +63,7 @@
       "without": "it slides along in its rest pose"
     },
     "fall": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "base",
       "loop": true,
       "length": {
@@ -78,8 +75,7 @@
       "without": "it hangs in its rest pose in the air"
     },
     "sleep": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "base",
       "loop": true,
       "length": {
@@ -91,8 +87,7 @@
       "without": "it stands at rest instead of sleeping"
     },
     "lie": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "base",
       "loop": true,
       "length": {
@@ -104,8 +99,7 @@
       "without": "it stands at rest in a bed"
     },
     "attack": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "once",
       "loop": false,
       "length": {
@@ -117,8 +111,7 @@
       "without": "nothing moves when it swings"
     },
     "use": {
-      "required": "always",
-      "requiredSince": 8,
+      "with": null,
       "layer": "once",
       "loop": false,
       "length": {
@@ -130,8 +123,7 @@
       "without": "nothing moves when it puts a block down, uses something or moves a lever"
     },
     "eat": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "once",
       "loop": false,
       "length": {
@@ -143,8 +135,7 @@
       "without": "nothing moves while it eats"
     },
     "drink": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "once",
       "loop": false,
       "length": {
@@ -156,8 +147,7 @@
       "without": "nothing moves while it drinks"
     },
     "drink_hands": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "hands",
       "loop": false,
       "length": {
@@ -169,8 +159,7 @@
       "without": "the arms go on walking while it drinks from the water"
     },
     "wave": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "hands",
       "loop": false,
       "length": {
@@ -182,8 +171,7 @@
       "without": "the arms go on walking through the emote"
     },
     "clap": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "hands",
       "loop": false,
       "length": {
@@ -195,8 +183,7 @@
       "without": "the arms go on walking through the emote"
     },
     "cheer": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "hands",
       "loop": false,
       "length": {
@@ -208,8 +195,7 @@
       "without": "the arms go on walking through the emote"
     },
     "look": {
-      "required": "always",
-      "requiredSince": 1,
+      "with": null,
       "layer": "look",
       "loop": false,
       "length": {
@@ -221,8 +207,7 @@
       "without": "only a part named head turns to where it looks, by a person's 48 degrees"
     },
     "sidestep": {
-      "required": "always",
-      "requiredSince": 4,
+      "with": null,
       "layer": "base",
       "loop": true,
       "length": {
@@ -234,8 +219,7 @@
       "without": "it plays \"walk\" whichever way it goes"
     },
     "crouch": {
-      "required": "always",
-      "requiredSince": 4,
+      "with": null,
       "layer": "crouch",
       "loop": false,
       "length": {
@@ -246,8 +230,7 @@
       "without": "the game squashes the body to the crouched box's height about the ground it stands on"
     },
     "blink": {
-      "required": "always",
-      "requiredSince": 5,
+      "with": null,
       "layer": "face",
       "loop": false,
       "length": {
@@ -259,8 +242,7 @@
       "without": "its eyes never shut"
     },
     "talk": {
-      "required": "always",
-      "requiredSince": 5,
+      "with": null,
       "layer": "face",
       "loop": false,
       "length": {
@@ -272,8 +254,7 @@
       "without": "nothing of it moves as it talks"
     },
     "cast": {
-      "required": "with hand-r",
-      "requiredSince": 1,
+      "with": "hand-r",
       "layer": "once",
       "loop": false,
       "length": {
@@ -285,8 +266,7 @@
       "without": "nothing moves when it casts a rod"
     },
     "reel": {
-      "required": "with hand-r",
-      "requiredSince": 1,
+      "with": "hand-r",
       "layer": "once",
       "loop": false,
       "length": {
@@ -298,8 +278,7 @@
       "without": "nothing moves when it reels a rod in"
     },
     "idle_hold": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "base",
       "loop": true,
       "length": {
@@ -311,8 +290,7 @@
       "without": "it plays \"idle\" holding it"
     },
     "walk_hold": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "base",
       "loop": true,
       "length": {
@@ -324,8 +302,7 @@
       "without": "it plays \"walk\" holding it"
     },
     "fall_hold": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "base",
       "loop": true,
       "length": {
@@ -337,8 +314,7 @@
       "without": "it plays \"fall\" holding it"
     },
     "sidestep_hold": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "base",
       "loop": true,
       "length": {
@@ -350,8 +326,7 @@
       "without": "it plays \"sidestep\" holding it"
     },
     "draw": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "hands",
       "loop": false,
       "length": {
@@ -363,8 +338,7 @@
       "without": "the arms go on walking while it draws a bow"
     },
     "play": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "hands",
       "loop": true,
       "length": {
@@ -376,8 +350,7 @@
       "without": "the arms go on walking while it plays"
     },
     "pluck": {
-      "required": "with hand-r",
-      "requiredSince": 4,
+      "with": "hand-r",
       "layer": "once",
       "loop": false,
       "length": {
@@ -389,8 +362,7 @@
       "without": "nothing moves for each note"
     },
     "throw": {
-      "required": "with hand-r",
-      "requiredSince": 7,
+      "with": "hand-r",
       "layer": "hands",
       "loop": false,
       "length": {
@@ -402,10 +374,9 @@
       "without": "the arms go on walking while it winds up and throws"
     },
     "look_hold": {
-      "required": "optional",
-      "requiredSince": null,
+      "with": "hand-r",
       "layer": "look",
-      "loop": null,
+      "loop": false,
       "length": {
         "seconds": 1.8,
         "world": true,
@@ -617,13 +588,13 @@
   },
   "extensions": {
     "namespace": "tropalm",
+    "retired": {
+      "model": [
+        "profile"
+      ],
+      "what": "fields on the model that skins carried and the game no longer reads: passed over without a note"
+    },
     "fields": {
-      "profile": {
-        "on": "model",
-        "type": "integer",
-        "min": 1,
-        "what": "the version of this profile the skin was made against, for whoever reads the skin; the check judges every skin alike, a required clip missing a warning whatever version it says"
-      },
       "firstPerson": {
         "on": "part",
         "type": "boolean",

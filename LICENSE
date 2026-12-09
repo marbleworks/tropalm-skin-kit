@@ -19,7 +19,7 @@ The kit holds three kinds of work, each under its own licence.
    changed them. For example:
 
      Tropalm skin kit by Marble, CC BY 4.0
-     (https://github.com/marbleworks/tropalm-body-kit)
+     (https://github.com/marbleworks/tropalm-skin-kit)
 
 3. vendor/: Cuboidy's Python reader, a pinned copy, under its own MIT License
    (vendor/LICENSE).

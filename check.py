@@ -9,8 +9,8 @@ wrong, the food at the mouth when eating and drinking, an idle that does no more
 what first person shows of what the body holds and of what holds it, against the standard
 body's, and an arrow drawn far off where the body looks (a line of the card too). Only a skin
 that does not work is a fault: one past a limit, which the game draws as the standard skin. A
-clip the game asks for missing is a warning, whatever profile version the skin says it was made
-against: that motion does not play. A clip whose length is not the world's is a warning.
+clip the game plays missing is a warning, every one alike: that motion does not play (clips "with"
+hand-r only on a skin that publishes it). A clip whose length is not the world's is a warning.
 Everything else is a note, and a skin is never refused.
 
 The posing is the game's animator's: the base clip whole, a one-shot laid over it for each of
@@ -154,7 +154,7 @@ class Rules:
         self.step_at_field = "stepAt"
         self.shade_field = "shade"
         self.hang_field = "hang"
-        self.profile_field = "profile"
+        self.retired_model_fields = list(ext["retired"]["model"])
         self.fields = [n for n, f in ext["fields"].items() if f["on"] == "part"]
         self.model_fields = [n for n, f in ext["fields"].items() if f["on"] == "model"]
         assert set(self.fields) == {self.first_person_field, self.step_at_field, self.shade_field, self.hang_field}
@@ -167,18 +167,16 @@ class Rules:
         self.hang_when = list(hang["when"])
         self.hang_expected = hang["expected"]
         self.hang_margin = hang["clearMargin"]
-        assert self.model_fields == [self.profile_field]
+        assert self.model_fields == []
         self.default_steps = [(s["part"], s["at"]) for s in profile["footsteps"]["default"]]
         # The head the game pitches without a look clip, and by how much (the look's "without").
         self.head = "head"
         self.max_head_pitch = 48
 
-    def required(self, hand: bool) -> List[Tuple[str, Mapping]]:
-        """The clips the game asks every skin for, then the ones it asks of a skin with a hand."""
-        out = [(n, c) for n, c in self.clips.items() if c["required"] == "always"]
-        if hand:
-            out += [(n, c) for n, c in self.clips.items() if c["required"] == "with " + self.hand]
-        return out
+    def clips_for(self, hand: bool) -> List[Tuple[str, Mapping]]:
+        """The clips the game plays on the skin: every one, but those "with" the hand on a skin
+        without it."""
+        return [(n, c) for n, c in self.clips.items() if hand or c["with"] != self.hand]
 
     def world_lengths(self) -> List[Tuple[str, int]]:
         return [(n, c["length"]["ticks"]) for n, c in self.clips.items()
@@ -268,26 +266,25 @@ class Body:
             at = parents.get(at)
         return out
 
-    def extensions(self) -> Tuple[List[str], List[Tuple[str, float]], List[str], Optional[int],
+    def extensions(self) -> Tuple[List[str], List[Tuple[str, float]], List[str],
                                   List[Tuple[str, bool, List[str]]]]:
         """The game's own fields (extensions.tropalm): the parts marked firstPerson, the parts
-        given a stepAt, as the check's notes say them the values it left out (the model's first),
-        the profile version the body says it was made against, or None, and the parts that hang
-        (the part, whether always, the names its clear gives)."""
+        given a stepAt, as the check's notes say them the values it left out (the model's first;
+        a retired field on the model, a skin's old profile stamp, is passed over without a word),
+        and the parts that hang (the part, whether always, the names its clear gives)."""
         r = self.rules
         first_person: List[str] = []
         steps: List[Tuple[str, float]] = []
         problems: List[str] = []
-        profile: Optional[int] = None
         hangs: List[Tuple[str, bool, List[str]]] = []
 
         def problem(part: Optional[str], field: Optional[str], value, expected: Optional[str]) -> None:
             at = f"extensions.{r.namespace}" + (f".{field}" if field else "")
             on = "the model" if part is None else f"part {part}"
             if expected is None:
-                reads = r.model_fields if part is None else r.fields
                 problems.append(f"{on}: {at} is no field the game reads, and is left out; "
-                                f"it reads {' and '.join(reads)}")
+                                + ("it reads none on the model" if part is None
+                                   else f"it reads {' and '.join(r.fields)}"))
             else:
                 instead = ", and the part is lit voxel" if field == r.shade_field else ""
                 problems.append(f"{on}: {at} is {_raw(value)}, not {expected}, and is left out{instead}")
@@ -297,12 +294,8 @@ class Body:
                 problem(None, None, model, "an object")
             else:
                 for field, value in model.items():
-                    if field != r.profile_field:
+                    if field not in r.retired_model_fields:
                         problem(None, field, value, None)
-                    elif isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 2 ** 31 - 1:
-                        profile = value
-                    else:
-                        problem(None, field, value, "a whole number from 1 up")
         for part in self.model.manifest.parts:
             ours = (part.extensions or {}).get(r.namespace, _ABSENT)
             if ours is _ABSENT:
@@ -333,7 +326,7 @@ class Body:
                         hangs.append((part.name, read[0], read[1]))
                 else:
                     problem(part.name, field, value, None)
-        return first_person, steps, problems, profile, hangs
+        return first_person, steps, problems, hangs
 
     def first_person_of(self) -> List[str]:
         """What first person draws of the body: the parts it marks, or, with none, its holders."""
@@ -632,7 +625,7 @@ def hang_notes(body: Body) -> List[str]:
     """What the body says of its hanging parts that the game cannot do as said (rules 3.3): a part
     that hangs from nothing, a clear naming no other part, and a part starting inside what it keeps
     clear of (the game's SkinCheck.HangNotes)."""
-    hangs = body.extensions()[4]
+    hangs = body.extensions()[3]
     if not hangs:
         return []
     model = body.model
@@ -823,11 +816,11 @@ def finding(severity: str, rule: str, part: Optional[str], clip: Optional[str], 
 
 
 def clips_rule(body: Body, hand: bool, into: List[Dict]) -> None:
-    """A clip the game asks for missing is a warning, whatever version the skin says."""
-    for name, clip in body.rules.required(hand):
+    """A clip the game plays missing is a warning, every one alike."""
+    for name, clip in body.rules.clips_for(hand):
         if body.has(name):
             continue
-        into.append(finding("warning", "required-clip", None, name, None,
+        into.append(finding("warning", "missing-clip", None, name, None,
                             "missing: " + clip["without"],
                             f"a clip named \"{name}\", {LAYER_WORDS[clip['layer']]}",
                             f"add the clip \"{name}\"", "5", body.rules))
@@ -1038,7 +1031,7 @@ def phrases_of(findings: List[Dict]) -> List[Dict]:
     def clip_keys(rule: str) -> List[str]:
         return ["ui.agents.skin_check.clip." + f["clip"] for f in findings if f["rule"] == rule]
     out = []
-    for rule, name, severity in (("required-clip", "missing_clips", "warning"), ("clip-length", "clip_length", "warning")):
+    for rule, name, severity in (("missing-clip", "missing_clips", "warning"), ("clip-length", "clip_length", "warning")):
         args = clip_keys(rule)
         if args:
             out.append({"severity": severity, "key": key(name), "args": args})

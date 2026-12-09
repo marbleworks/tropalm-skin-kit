@@ -221,10 +221,11 @@ def cuboidy_profile(body: check.Body, shots: List[Picture], fp_only: List[str]) 
     rules = body.rules
     held_scale = rules.profile["heldItem"]["packageScale"] * rules.profile["heldItem"]["clearOfTheHand"]
     clips = {}
-    required = {name for name, c in rules.required(rules.hand in body.sockets)
-                if c["requiredSince"] <= body.made_against()}
+    # Cuboidy's own word for a clip its tools tell missing: every clip the game plays on this skin,
+    # so each one missing is told, as the game's check tells it.
+    played = {name for name, _ in rules.clips_for(rules.hand in body.sockets)}
     for name, c in rules.clips.items():
-        asked = {"required": name in required, "loop": c["loop"]}
+        asked = {"required": name in played, "loop": c["loop"]}
         if c["length"].get("seconds") is not None:
             asked["duration"] = c["length"]["seconds"]
         if c.get("fallback"):

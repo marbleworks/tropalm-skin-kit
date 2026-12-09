@@ -18,8 +18,9 @@ asks for little.
 1. **Decide** from the person's words the shape, the parts and how each moves. If they pasted a
    body of theirs into the chat, start from that one instead.
 2. **List the clips** from `skin-profile.json` (`clips`): each one's name, its length, and what
-   the player sees without it, with section 5 of the rules for when the game plays it. Make each
-   one show what the person described, the way this skin moves.
+   the player sees without it, with section 5 of the rules for when the game plays it. **Make
+   every one of them**, each showing what the person described, the way this skin moves (the
+   ones `"with": "hand-r"` on a skin that publishes `hand-r`).
 3. **Write a small Python script that writes the body** as one JSON file, `skin.json`, rather than editing
    the JSON by hand: the voxels, the parts and the keyframes are easier to get right, and to
    change, as code.
@@ -46,18 +47,14 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   and every corner of every part within 64 voxels of the feet, at rest and in every clip.
   Past one, every screen draws the standard skin in its place, and the check says which
   (`skin-limit`, a fault).
-- **The clips the game plays by name** (`clips` in the profile). Every one is asked for but
-  `look_hold`: a missing one marked `"required": "always"` (and `"with hand-r"`, on a skin that
-  publishes `hand-r`) is a warning: the body stands still where it should eat, swing or
-  draw a bow. Where the length is the world's (`"world": true`), make the clip that long.
+- **The clips the game plays by name** (`clips` in the profile). None is required: a skin
+  without one does not do that motion (its `"without"` says what is seen instead), and the check
+  gives each one missing a `warning:`; one `"with": "hand-r"` only on a skin that publishes
+  `hand-r`. Make them all. Where the length is the world's (`"world": true`), make the clip that
+  long.
 - **A clip may be a copy of another** where the same motion is right for the body: `idle_hold`
   the same as `idle`, `sidestep` the same as `walk`. Write it once in the script and use it
   under both names; make a clip its own only where the copy would look wrong on this skin.
-- **Stamp the body** with the profile it was made against: `"extensions": {"tropalm":
-  {"profile": N}}` on the model, N the `version` in this kit's `skin-profile.json` (the file
-  says Cuboidy `"0.13"`). It is for whoever reads the skin: the check judges every skin alike,
-  and a clip a later game asks for that the skin lacks is a `warning:`; the body plays on as
-  before, without that motion.
 - **The bow and the guitar** hang on `hand-r`: `draw`, `play` and `pluck` move what holds, and
   the item moves with it. A part named `held_bow` or `held_guitar` (a seat) poses it apart
   from the hand, if the body wants that. On `hand-r` the bow is carried upright, its string
@@ -69,8 +66,8 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
 - **Holding**: publish a socket named `hand-r` on whatever holds, turned so that in the carry its
   +Y is up and its -Z forward. What is held follows the body's `look_hold` (or `look`) clip.
   A skin with no `hand-r` (and no seat for the item) is fine too: the game shows what it holds
-  floating in front of it (`heldItem.float`), playing the item's own clips there, so the clips
-  marked `"with hand-r"` are optional for it; any it has play as on any skin. This kit's
+  floating in front of it (`heldItem.float`), playing the item's own clips there, so the check
+  says nothing of the clips `"with": "hand-r"` on it; any it has play as on any skin. This kit's
   pictures draw nothing held on such a skin; the game does.
 - **The look** is a clip whose clock is the pitch: its time is (pitch + 90) / 100 seconds, 0.9 is
   level, and what it keys is added to the pose.
@@ -122,7 +119,7 @@ Cuboidy found in each picture. `python -I <kit>/check.py skin.json` prints the c
 pictures.
 
 If the check says this kit is older than the profile it was given, get the kit again (the
-game's Skins tab, or the kit's repository, https://github.com/marbleworks/tropalm-body-kit).
+game's Skins tab, or the kit's repository, https://github.com/marbleworks/tropalm-skin-kit).
 
 The kit's programs are under the MIT License and the rest under CC BY 4.0 (`LICENSE`). The kit's
 files passed on, changed or not, credit it, for example "Tropalm skin kit by Marble, CC BY 4.0".
