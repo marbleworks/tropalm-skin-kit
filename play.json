@@ -1,0 +1,14 @@
+{
+  "what": "What play.py's real-play timeline puts in the hand, each as the game holds it: drawn as a block or as the item's own model (a model is in items/<name>.json beside the kit), and held by its grip or on the open palm. The game writes the models into the kit (Headless `kit export`); the eye's arm is raised for a block, as in the game, and the play check's parity in scripts/test.py fails when that drifts from the game.",
+  "items": {
+    "tropalm:oak_plank": {"kind": "block", "hold": "grip", "colour": "#b48a52", "what": "a block, placed"},
+    "tropalm:iron_sword": {"kind": "model", "hold": "grip", "what": "a sword"},
+    "tropalm:iron_pickaxe": {"kind": "model", "hold": "grip", "what": "a tool, breaking a block"},
+    "tropalm:cooked_meat": {"kind": "model", "hold": "palm", "what": "food"},
+    "tropalm:water_bottle_clean": {"kind": "model", "hold": "grip", "what": "a drink"},
+    "tropalm:bow": {"kind": "model", "hold": "grip", "what": "the bow, carried and drawn"},
+    "tropalm:stone_spear": {"kind": "model", "hold": "grip", "what": "the spear, carried and wound up"},
+    "tropalm:fishing_rod": {"kind": "model", "hold": "grip", "what": "the rod, cast and reeled"},
+    "tropalm:guitar": {"kind": "model", "hold": "grip", "what": "the guitar, played"}
+  }
+}

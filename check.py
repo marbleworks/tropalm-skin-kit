@@ -32,7 +32,7 @@ import os
 import struct
 import sys
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "vendor"))
@@ -41,10 +41,11 @@ from cuboidy.animation import DEFAULT_POSE, Pose, sample_animation  # noqa: E402
 from cuboidy.geometry.types import Vec3  # noqa: E402
 from cuboidy.geometry.voxel_row import AIR  # noqa: E402
 from cuboidy.model import CuboidyModel, Placement  # noqa: E402
-from cuboidy.rig_transform import Quat, quat_rotate_vec3  # noqa: E402
+from cuboidy.rig_transform import Quat, quat_from_euler_zxy_deg, quat_multiply, quat_rotate_vec3  # noqa: E402
 
 PROFILE = os.path.join(HERE, "skin-profile.json")
 KIT = os.path.join(HERE, "kit.json")
+ITEMS = os.path.join(HERE, "items")
 
 # The check's own document: raised when a field changes meaning or goes (the game's
 # SkinCommand.CheckVersion).
@@ -151,6 +152,41 @@ class Rules:
         self.arrow_in_the_hold = Vec3(*arrow["arrowInTheHold"])
         self.arrow_max_off = arrow["maxOff"]
         self.plate_steps = profile["checks"]["samePlane"]["stepsPerVoxel"]
+        held = fp["held"]
+        self.hotbar_top = fp["hotbarTop"]
+        self.held_items = {key: {"block": bool(v.get("block")), "palm": v["hold"] == "palm"}
+                           for key, v in held["items"].items()}
+        self.held_kinds = list(held["kinds"])
+        self.walk_phases = held["walkPhases"]
+        self.standard_held = {name: {s: [f32(p) for p in v[s]] for s in ("standing", "walking")}
+                              for name, v in held["standardSkin"].items()}
+        block = profile["heldItem"]["eyeBlock"]
+        self.eye_block_side = block["side"]
+        self.eye_block_raise = block["raise"]
+        self.eye_block_cells = block["cells"]
+        self.eye_block_turn = (block["armTurn"][0], block["armTurn"][1])
+        self.seen_share = held["seenShare"]
+        self.bar_share = held["barShare"]
+        self.held_scale = profile["heldItem"]["packageScale"] * profile["heldItem"]["clearOfTheHand"]
+        self.grip_socket = profile["heldItem"]["grip"]
+        self.palm = "palm-r"
+        assert self.palm in sockets
+        self.carry_prefix = "hold_"
+        eye = profile["checks"]["inTheEye"]
+        self.eye_clips = [(c["clip"], c["item"]) for c in eye["clips"]]
+        self.eye_hands_clips = {c["clip"] for c in eye["clips"] if c["hands"]}
+        self.eye_reach = eye["reach"]
+        self.eye_mouth_clips = {c["clip"] for c in eye["clips"] if c.get("section") == "7"}
+        self.full_draw = profile["checks"]["drawnArrow"]["at"]
+        self.bed = dict(profile["checks"]["bed"])
+        self.bed_slack = self.bed["slack"]
+        self.sidestep = dict(profile["checks"]["sidestep"])
+        self.room_samples = 32
+        # The draw's stance (FigureRig.StanceShare, StanceTurnDeg, MaxStanceRaiseDeg).
+        self.stance_clip = "draw"
+        self.torso = "torso"
+        self.stance_turn = 60.0
+        self.max_stance_raise = 50.0
         ext = profile["extensions"]
         self.namespace = ext["namespace"]
         self.first_person_field = "firstPerson"
@@ -239,6 +275,7 @@ class Body:
         self.rules = rules
         self.parts = [(p.name, p.parent) for p in model.manifest.parts]
         self.sockets = model.manifest.sockets
+        self._rooms: Dict[Tuple[str, str, Optional[str]], Tuple[float, float, float, float]] = {}
 
     def has(self, clip: str) -> bool:
         return clip in self.model.clips
@@ -396,7 +433,7 @@ class Body:
         """The parts first person does not draw: `forearms` keeps the holders' subtrees and the
         seats, `item` the seats alone (the game's FigureRig.HiddenFromInside)."""
         children, all_parts, known = self._index()
-        seats = [n for n in all_parts if n.startswith(self.rules.seat_prefix + "_")]
+        seats = [n for n in all_parts if n.startswith(self.rules.seat_prefix)]
         roots = list(holders) if drawn == "forearms" else seats
         reached = self._subtrees(children, known, roots)
         if not reached:
@@ -427,6 +464,12 @@ class Body:
     def arm_room(self, clip: str, arm: str, forearm: Optional[str]) -> Tuple[float, float, float, float]:
         """How far the clip leaves the arm to turn: (shoulder down, shoulder up, hand down, hand
         up), each from the clip's own pitches to straight down and straight up."""
+        key = (clip, arm, forearm)
+        if key not in self._rooms:
+            self._rooms[key] = self._arm_room(clip, arm, forearm)
+        return self._rooms[key]
+
+    def _arm_room(self, clip: str, arm: str, forearm: Optional[str]) -> Tuple[float, float, float, float]:
         animation = self.model.clips.get(clip)
         instants = []
         if clip and animation is not None:
@@ -471,11 +514,16 @@ class Body:
         return f32(shoulder - shoulder_deg), f32(f32(hand - shoulder) - forearm_deg)
 
     def pose_of(self, base: str, base_time: float, once: Optional[str], once_time: float,
-                pitch: float = 0.0, holding: bool = True, crouch: bool = False) -> Dict[str, Pose]:
+                pitch: float = 0.0, holding: bool = True, crouch: bool = False, hands: bool = False,
+                turn: Tuple[float, float] = (0.0, 0.0)) -> Dict[str, Pose]:
         """The body standing with something in its hand looking at `pitch`: `base` at its time,
         `once` laid over it whole for what it keys, the look while holding added, and the arm the
         game turns with the look turned. Empty-handed (`holding` false) the look is `look`; with
-        `crouch` the body's crouch clip is added, whole, before the look."""
+        `crouch` the body's crouch clip is added, whole, before the look. With `hands`, `once` is a
+        hands clip (a draw, a carry of its own), and an arm it keys, or whose forearm it keys, is held by
+        it and carries none of the look (the game's SkinCheck.PoseOf). `turn` (degrees toward the
+        body's left, and up) is laid on that arm after the look, as the game raises the arm that holds
+        a block before the eye (FirstPersonHeld, Third)."""
         pose: Dict[str, Pose] = dict(self.sample(base, base_time) or {})
 
         once_clip = self.model.clips.get(once) if once is not None else None
@@ -491,18 +539,34 @@ class Body:
 
         if crouch:
             _add(self, pose, self.sample("crouch", 0.0))
+        # A draw carries the look in the torso: pitched at the waist by as much of the look as the
+        # draw has turned it into its stance, the look clip given the rest (FigureAnimator.Look).
+        stance = 0.0
+        if hands and once_clip is not None and once == self.rules.stance_clip:
+            torso = pose.get(self.rules.torso)
+            if torso is not None:
+                stance = min(max(f32(abs(f32(torso.rot[1])) / self.rules.stance_turn), 0.0), 1.0)
+                if stance > 0:
+                    raised = f32(f32(min(f32(pitch), self.rules.max_stance_raise)) * stance)
+                    pose[self.rules.torso] = _turned(torso, raised, 0.0)
         look_clip = self.playable("look" + HOLD_SUFFIX) if holding else "look"
-        _add(self, pose, self.sample(look_clip, self.rules.look_time(pitch)))
+        _add(self, pose, self.sample(look_clip, self.rules.look_time(pitch)), f32(1.0 - stance))
 
         unheld = base[: -len(HOLD_SUFFIX)] if base.endswith(HOLD_SUFFIX) else base
-        if self.turns_arm_with_look() and unheld in ("idle", "walk", "sidestep", "fall"):
-            arm, forearm = self.rules.arm, self.rules.forearm
+        if unheld not in ("idle", "walk", "sidestep", "fall"):
+            return pose
+        arm, forearm = self.rules.arm, self.rules.forearm
+        if hands and once_clip is not None and (arm in once_clip.parts or forearm in once_clip.parts):
+            return pose
+        if self.turns_arm_with_look():
             room = self.whole_room() if once_clip is not None else self.arm_room(base, arm, forearm)
             upper = pose.get(arm) or self.rest(arm)
             lower = pose.get(forearm) or self.rest(forearm)
             to_shoulder, to_forearm = self.aim_arm(pitch, f32(upper.rot[0]), f32(lower.rot[0]), room)
             pose[arm] = _pitched(upper, to_shoulder)
             pose[forearm] = _pitched(lower, to_forearm)
+        if turn != (0.0, 0.0):
+            pose[arm] = _turned(pose.get(arm) or self.rest(arm), turn[1], turn[0])
         return pose
 
     def placement(self, poses: Mapping[str, Pose], part: str) -> Optional[Placement]:
@@ -512,16 +576,40 @@ class Body:
         return None
 
 
-def _add(body: "Body", pose: Dict[str, Pose], change: Optional[Mapping[str, Pose]]) -> None:
-    """`change` added as the game adds the look and the crouch: each Euler angle and offset
-    added, each scale multiplied, the visibility left as it was."""
+def _add(body: "Body", pose: Dict[str, Pose], change: Optional[Mapping[str, Pose]], weight: float = 1.0) -> None:
+    """`change` added as the game adds the look and the crouch, by `weight`: each Euler angle and
+    offset added, each scale multiplied, the visibility left as it was."""
+    if weight <= 0:
+        return
+    w = weight
     for part, c in (change or {}).items():
         p = pose.get(part) or body.rest(part)
         pose[part] = Pose(
-            Vec3(p.rot[0] + c.rot[0], p.rot[1] + c.rot[1], p.rot[2] + c.rot[2]),
-            Vec3(p.pos[0] + c.pos[0], p.pos[1] + c.pos[1], p.pos[2] + c.pos[2]),
-            Vec3(p.scale[0] * c.scale[0], p.scale[1] * c.scale[1], p.scale[2] * c.scale[2]),
+            Vec3(p.rot[0] + c.rot[0] * w, p.rot[1] + c.rot[1] * w, p.rot[2] + c.rot[2] * w),
+            Vec3(p.pos[0] + c.pos[0] * w, p.pos[1] + c.pos[1] * w, p.pos[2] + c.pos[2] * w),
+            Vec3(p.scale[0] * (1.0 + (c.scale[0] - 1.0) * w), p.scale[1] * (1.0 + (c.scale[1] - 1.0) * w),
+                 p.scale[2] * (1.0 + (c.scale[2] - 1.0) * w)),
             p.visible)
+
+
+def _turned(pose: Pose, up: float, left: float) -> Pose:
+    """A part turned about its parent's x by `up`, then about its parent's y by `left`, before its
+    own turn (FigureAnimator.Pitch and Turn)."""
+    q = quat_multiply(quat_from_euler_zxy_deg(Vec3(up, 0.0, 0.0)), quat_from_euler_zxy_deg(pose.rot))
+    if left:
+        q = quat_multiply(quat_from_euler_zxy_deg(Vec3(0.0, left, 0.0)), q)
+    x, y, z, w = q
+    m12 = 2 * (x * y - z * w)
+    m21, m22 = 2 * (x * y + z * w), 1 - 2 * (x * x + z * z)
+    m11 = 1 - 2 * (y * y + z * z)
+    m31, m32 = 2 * (x * z - y * w), 2 * (y * z + x * w)
+    m33 = 1 - 2 * (x * x + y * y)
+    ex = math.asin(min(max(m32, -1.0), 1.0))
+    if abs(m32) < 0.9999999:
+        ey, ez = math.atan2(-m31, m33), math.atan2(-m12, m22)
+    else:
+        ey, ez = 0.0, math.atan2(m21, m11)
+    return Pose(Vec3(degrees(ex), degrees(ey), degrees(ez)), pose.pos, pose.scale, pose.visible)
 
 
 _ABSENT = object()
@@ -762,30 +850,13 @@ def holder_in_view(body: Body) -> bool:
 
 
 def first_person_notes(body: Body, sights: List[Sight]) -> List[str]:
+    """What first person shows of what holds, told where it is not the standard skin's: the grip
+    nearer the eye, and nothing of what holds in the frame (whether what is held is in the frame
+    is the held-out-of-view warning, measured on the item itself)."""
     rules = body.rules
     notes: List[str] = []
     if not sights:
         return notes
-    clip = body.playable("idle" + HOLD_SUFFIX)
-
-    level = next(s for s in sights if s.pitch == 0.0)
-    if not level.in_view:
-        notes.append(f"first person (rules 4): looking level, the grip in \"{clip}\" is out of the frame "
-                     f"({level.out()}); the standard skin's is in its lower right")
-
-    lost = [s for s in sights if s.pitch != 0.0 and not s.in_view and s.pitch in rules.standard_in_view]
-    if lost:
-        if body.turns_arm_with_look():
-            room = body.arm_room(clip, rules.arm, rules.forearm)
-            tail = (f"; the game turns {rules.arm} with the look, and \"{clip}\" leaves it {number(room[1], 0)} "
-                    f"of the {number(rules.max_shoulder, 0)} degrees up it turns the shoulder by"
-                    if room[1] < rules.max_shoulder else "")
-        else:
-            tail = "; this skin's \"look_hold\" (or \"look\") carries it"
-        notes.append("first person (rules 4): the grip is out of the frame looking "
-                     + ", ".join(f"{pitch_words(s.pitch)} ({s.out()})" for s in lost)
-                     + "; the standard skin's is in it at " + ", ".join(pitch_words(p) for p in rules.standard_in_view)
-                     + " (degrees, up positive)" + tail)
 
     nearest = sorted((s for s in sights if s.pitch in rules.standard_in_view), key=lambda s: s.distance)[0]
     if nearest.distance < rules.standard_nearest - 0.05:
@@ -798,6 +869,628 @@ def first_person_notes(body: Body, sights: List[Sight]) -> List[str]:
                      + ", ".join(body.first_person_of()) + ", and what hangs under it) is in the frame; "
                      "the standard skin's forearm is in its lower right")
     return notes
+
+
+# --- what is held, as first person draws it (rules 4, 5, 7) ---------------------------------
+
+def _turn(q) -> Tuple[float, ...]:
+    """A unit quaternion as the rows of its turn."""
+    x, y, z, w = q.x, q.y, q.z, q.w
+    return (1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+            2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+            2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y))
+
+
+def _filled(part) -> List[Tuple[float, float, float]]:
+    return [(c[0], c[1], c[2]) for c in _cells(part)]
+
+
+def _mul(m, n) -> Tuple[float, ...]:
+    return tuple(sum(m[3 * r + k] * n[3 * k + c] for k in range(3)) for r in range(3) for c in range(3))
+
+
+def _apply(m, v) -> Tuple[float, float, float]:
+    return (m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+            m[6] * v[0] + m[7] * v[1] + m[8] * v[2])
+
+
+def _back(m) -> Tuple[float, ...]:
+    return (m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8])
+
+
+ONE = (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+
+class Piece(NamedTuple):
+    """A grid of cells placed rigidly: a point p of its cells is at turn . (scale * (p - pivot)) + at."""
+    turn: Tuple[float, ...]
+    at: Tuple[float, float, float]
+    scale: Tuple[float, float, float]
+    pivot: Tuple[float, float, float]
+    size: Tuple[int, int, int]
+    cells: List[Tuple[int, int, int]]
+
+    def point(self, p) -> Tuple[float, float, float]:
+        v = _apply(self.turn, ((p[0] - self.pivot[0]) * self.scale[0], (p[1] - self.pivot[1]) * self.scale[1],
+                               (p[2] - self.pivot[2]) * self.scale[2]))
+        return v[0] + self.at[0], v[1] + self.at[1], v[2] + self.at[2]
+
+    def local(self, p) -> Tuple[float, float, float]:
+        v = _apply(_back(self.turn), (p[0] - self.at[0], p[1] - self.at[1], p[2] - self.at[2]))
+        return (v[0] / self.scale[0] + self.pivot[0], v[1] / self.scale[1] + self.pivot[1],
+                v[2] / self.scale[2] + self.pivot[2])
+
+    def hung(self, frame_turn, frame_at) -> "Piece":
+        at = _apply(frame_turn, self.at)
+        return self._replace(turn=_mul(frame_turn, self.turn),
+                             at=(at[0] + frame_at[0], at[1] + frame_at[1], at[2] + frame_at[2]))
+
+
+def _piece_of(placed: Placement, part) -> Piece:
+    return Piece(_turn(placed.world.quat), tuple(placed.world.pos), tuple(placed.scale), tuple(placed.pivot),
+                 (part.size.w, part.size.h, part.size.d), [(int(x), int(y), int(z)) for x, y, z in _filled(part)])
+
+
+class Thing(NamedTuple):
+    """What is held, in the frame of what holds it (the socket or the seat), in the body's voxels:
+    its cells as pieces, and each cell's middle."""
+    item: str
+    pieces: List[Piece]
+    cells: List[Tuple[float, float, float]]
+
+
+def load_items(folder: str, keys: Sequence[str]) -> Dict[str, CuboidyModel]:
+    """The held items of `keys` a folder has: `<name>.json` (one file, as the kit carries them) or
+    `<name>/cuboidy.json` (a package folder, as the game ships them)."""
+    out: Dict[str, CuboidyModel] = {}
+    for key in keys:
+        name = key.split(":", 1)[-1]
+        for path in (os.path.join(folder, name + ".json"), os.path.join(folder, name)):
+            if os.path.isfile(path) or os.path.isfile(os.path.join(path, "cuboidy.json")):
+                try:
+                    out[key] = load_body(path)
+                except (OSError, ValueError, UnicodeDecodeError):
+                    pass
+                break
+    return out
+
+
+def thing_of(rules: Rules, key: str, items: Mapping[str, CuboidyModel]) -> Optional[Thing]:
+    """The item of `key` as the game hangs it (EntityViews.PutUpHeldModel): its cells at its first
+    clip's start, at the held scale, its own grip on the hand where it publishes one; a block, a cube
+    of the eye's side standing a voxel up the hand (FirstPersonHeld, Third), in cells. None for an
+    item the check does not have."""
+    held = rules.held_items[key]
+    if held["block"]:
+        n, side = rules.eye_block_cells, rules.eye_block_side
+        step = side / n
+        pieces = [Piece(ONE, (-side / 2, rules.eye_block_raise - side / 2, -side / 2), (step, step, step),
+                        (0.0, 0.0, 0.0), (n, n, n), [(x, y, z) for x in range(n) for y in range(n) for z in range(n)])]
+    else:
+        model = items.get(key)
+        if model is None:
+            return None
+        pose = None
+        for clip in model.clips.values():
+            pose = sample_animation(clip, 0.0, model.rest_visible)
+            break
+        k = rules.held_scale
+        grip = None if held["palm"] else model.socket_frames(pose).get(rules.grip_socket)
+        back = ONE if grip is None else _back(_turn(grip.quat))
+        gp = (0.0, 0.0, 0.0) if grip is None else tuple(grip.pos)
+        pieces = []
+        for placed in model.placements(pose):
+            if not placed.visible:
+                continue
+            p = _piece_of(placed, model.project.parts[placed.name].part)
+            at = _apply(back, ((p.at[0] - gp[0]) * k, (p.at[1] - gp[1]) * k, (p.at[2] - gp[2]) * k))
+            pieces.append(p._replace(turn=_mul(back, p.turn), at=at, scale=tuple(s * k for s in p.scale)))
+    cells = [p.point((c[0] + 0.5, c[1] + 0.5, c[2] + 0.5)) for p in pieces for c in p.cells]
+    return Thing(key, pieces, cells)
+
+
+class Eye:
+    """The first-person camera at one pitch (up positive): on the body's axis at the eye, the
+    profile's frame, its near plane, and the hotbar over the frame's bottom."""
+
+    def __init__(self, rules: Rules, pitch: float):
+        p = pitch * math.pi / 180
+        self.pitch, self.eye = pitch, rules.eye
+        self.c, self.s = math.cos(p), math.sin(p)
+        self.tall = math.tan(rules.view_tall / 2 * math.pi / 180)
+        self.wide = self.tall * rules.view_aspect
+        self.low = self.tall * (1 - 2 * rules.hotbar_top)
+        self.near = rules.view_near
+
+    def view(self, x: float, y: float, z: float) -> Tuple[float, float, float]:
+        """A point of the body's voxels as (right, up, in front) of the eye."""
+        y, z = y - self.eye, -z
+        return x, y * self.c - z * self.s, z * self.c + y * self.s
+
+    def on_screen(self, v) -> bool:
+        r, u, f = v
+        return f > self.near and abs(r) < f * self.wide and u < f * self.tall and u > f * self.low
+
+
+class Shown(NamedTuple):
+    """What first person draws of the body, by part in the body's order: its cells' middles, its
+    filled cells, and its size in cells."""
+    parts: List[str]
+    cells: Dict[str, List[Tuple[float, float, float]]]
+    solid: Dict[str, set]
+    size: Dict[str, Tuple[int, int, int]]
+    pieces: Dict[str, Piece]
+
+
+def shown_of(body: Body) -> Shown:
+    hidden = body.hidden_from_inside(body.first_person_of(), "forearms")
+    parts, cells, solid, size, pieces = [], {}, {}, {}, {}
+    for name, _ in body.parts:
+        rp = body.model.project.parts.get(name)
+        if name in hidden or rp is None:
+            continue
+        filled = _filled(rp.part)
+        if not filled:
+            continue
+        parts.append(name)
+        cells[name] = filled
+        solid[name] = {(int(x), int(y), int(z)) for x, y, z in filled}
+        size[name] = (rp.part.size.w, rp.part.size.h, rp.part.size.d)
+        pieces[name] = Piece(ONE, (0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (0.0, 0.0, 0.0), size[name],
+                             [(int(x), int(y), int(z)) for x, y, z in filled])
+    return Shown(parts, cells, solid, size, pieces)
+
+
+def _placed(placed: Placement, local) -> Tuple[float, float, float]:
+    p = placed.to_world(Vec3(*local))
+    return p[0], p[1], p[2]
+
+
+def _hung(frame, thing: Thing) -> List[Tuple[float, float, float]]:
+    m = _turn(frame.quat)
+    px, py, pz = frame.pos[0], frame.pos[1], frame.pos[2]
+    return [(px + m[0] * x + m[1] * y + m[2] * z, py + m[3] * x + m[4] * y + m[5] * z,
+             pz + m[6] * x + m[7] * y + m[8] * z) for x, y, z in thing.cells]
+
+
+def seat_of(body: Body, key: str, in_use: bool) -> str:
+    """The seat the item hangs on instead of the hand, or empty (HeldItemRoute.SeatOf)."""
+    seat = body.rules.seat_prefix + key.split(':', 1)[-1]
+    parents = dict(body.parts)
+    if seat not in parents:
+        return ""
+    if in_use:
+        return seat
+    holders = body.holders()
+    at, steps = seat, 0
+    while at is not None and steps <= len(parents):
+        if at in holders:
+            return seat
+        at = parents.get(at)
+        steps += 1
+    return ""
+
+
+class Held(NamedTuple):
+    """One pose of the body holding something: where the thing hangs (its cells' middles and its
+    pieces, in the body's voxels), or None where nothing of it is drawn, and the parts placed."""
+    holder: str
+    cells: Optional[List[Tuple[float, float, float]]]
+    pieces: Optional[List[Piece]]
+    placed: Dict[str, Placement]
+
+
+def _hold(frame, thing: Thing, holder: str, placed) -> Held:
+    if frame is None:
+        return Held(holder, None, None, placed)
+    return Held(holder, _hung(frame, thing), [p.hung(_turn(frame.quat), tuple(frame.pos)) for p in thing.pieces],
+                placed)
+
+
+def held_in(body: Body, thing: Thing, pose: Mapping[str, Pose], in_use: bool) -> Held:
+    rules = body.rules
+    placed = {p.name: p for p in body.model.placements(pose)}
+    seat = seat_of(body, thing.item, in_use)
+    if seat:
+        p = placed.get(seat)
+        return _hold(p.world if p is not None and p.visible else None, thing, seat, placed)
+    palm = rules.held_items[thing.item]["palm"] and not rules.held_items[thing.item]["block"]
+    socket = rules.palm if palm and rules.palm in body.sockets else rules.hand
+    return _hold(body.model.published_socket_frame(socket, pose), thing, body.sockets[socket].part, placed)
+
+
+def _local(placed: Placement, p) -> Tuple[float, float, float]:
+    """A point of the body's voxels in a placed part's own cells."""
+    q = placed.world.quat
+    m = _turn(Quat(-q.x, -q.y, -q.z, q.w))
+    x, y, z = p[0] - placed.world.pos[0], p[1] - placed.world.pos[1], p[2] - placed.world.pos[2]
+    s = placed.scale
+    return ((m[0] * x + m[1] * y + m[2] * z) / s[0] + placed.pivot[0],
+            (m[3] * x + m[4] * y + m[5] * z) / s[1] + placed.pivot[1],
+            (m[6] * x + m[7] * y + m[8] * z) / s[2] + placed.pivot[2])
+
+
+def _blocked(placed: Placement, size, solid: set, a, b) -> bool:
+    """Whether a filled cell of the placed part lies on the line from `a` to `b` (the body's
+    voxels): the line walked cell by cell through the part's grid (FigureSight.Blocked)."""
+    if any(abs(s) < 1e-9 for s in placed.scale):
+        return False
+    la, lb = _local(placed, a), _local(placed, b)
+    d = (lb[0] - la[0], lb[1] - la[1], lb[2] - la[2])
+    t0, t1 = 0.0, 1.0
+    for i in range(3):
+        if abs(d[i]) < 1e-12:
+            if la[i] < 0 or la[i] > size[i]:
+                return False
+            continue
+        u, v = (0 - la[i]) / d[i], (size[i] - la[i]) / d[i]
+        if u > v:
+            u, v = v, u
+        t0, t1 = max(t0, u), min(t1, v)
+        if t0 > t1:
+            return False
+    t = t0
+    p = [la[i] + d[i] * t for i in range(3)]
+    cell = [min(size[i] - 1, max(0, int(math.floor(p[i])))) for i in range(3)]
+    step, next_t, delta = [0, 0, 0], [math.inf] * 3, [math.inf] * 3
+    for i in range(3):
+        if d[i] > 0:
+            step[i], next_t[i], delta[i] = 1, (cell[i] + 1 - la[i]) / d[i], 1 / d[i]
+        elif d[i] < 0:
+            step[i], next_t[i], delta[i] = -1, (cell[i] - la[i]) / d[i], -1 / d[i]
+    while t <= t1:
+        if (cell[0], cell[1], cell[2]) in solid:
+            return True
+        i = 0 if next_t[0] <= next_t[1] and next_t[0] <= next_t[2] else (1 if next_t[1] <= next_t[2] else 2)
+        t = next_t[i]
+        cell[i] += step[i]
+        next_t[i] += delta[i]
+        if cell[i] < 0 or cell[i] >= size[i]:
+            return False
+    return False
+
+
+def seen_share(eye: Eye, held: Held, shown: Shown, enough: float) -> float:
+    """The share of what is held that is seen -- its cells in the frame above the hotbar and not
+    behind what first person draws of the body -- counted up to `enough`."""
+    if not held.cells:
+        return 0.0
+    at = (0.0, eye.eye, 0.0)
+    total = len(held.cells)
+    seen = 0
+    for c in held.cells:
+        if not eye.on_screen(eye.view(*c)):
+            continue
+        if not any(_blocked(held.placed[n], shown.size[n], shown.solid[n], at, c)
+                   for n in shown.parts if n in held.placed and held.placed[n].visible):
+            seen += 1
+            if seen >= enough * total:
+                return enough
+    return seen / total
+
+
+def _gap(piece: Piece, eye: Eye, reach: float) -> Optional[float]:
+    """How near the eye the nearest cell of a piece in front of it comes, if within `reach`: the
+    distance from the eye to the nearest point of the cell's box, in the body's voxels."""
+    e = piece.local((0.0, eye.eye, 0.0))
+    sx, sy, sz = abs(piece.scale[0]), abs(piece.scale[1]), abs(piece.scale[2])
+    w, h, d = piece.size
+
+    def off(v: float, lo: float, hi: float) -> float:
+        return lo - v if v < lo else v - hi if v > hi else 0.0
+    if math.sqrt((off(e[0], 0, w) * sx) ** 2 + (off(e[1], 0, h) * sy) ** 2 + (off(e[2], 0, d) * sz) ** 2) >= reach:
+        return None
+    best = None
+    for x, y, z in piece.cells:
+        gap = math.sqrt((off(e[0], x, x + 1) * sx) ** 2 + (off(e[1], y, y + 1) * sy) ** 2
+                        + (off(e[2], z, z + 1) * sz) ** 2)
+        if gap >= reach or (best is not None and gap >= best):
+            continue
+        if eye.view(*piece.point((x + 0.5, y + 0.5, z + 0.5)))[2] <= 0:
+            continue
+        best = gap
+    return best
+
+
+def at_the_eye(eye: Eye, held: Held, thing: Thing, shown: Shown, reach: float) -> Optional[Tuple[str, float]]:
+    """The nearest of what is held, or of what first person draws of the body, in front of the eye
+    and within `reach` of it: its name (the item's key or the part's) and how far the nearest point
+    of its nearest cell is from the eye, or None."""
+    best: Optional[Tuple[str, float]] = None
+    pieces = [(thing.item, p) for p in held.pieces or []]
+    for name in shown.parts:
+        placed = held.placed.get(name)
+        if placed is not None and placed.visible:
+            pieces.append((name, shown.pieces[name]._replace(
+                turn=_turn(placed.world.quat), at=tuple(placed.world.pos), scale=tuple(placed.scale),
+                pivot=tuple(placed.pivot))))
+    for name, piece in pieces:
+        gap = _gap(piece, eye, reach)
+        if gap is not None and (best is None or gap < best[1]):
+            best = (name, gap)
+    return best
+
+
+def _pitch_list(pitches: Sequence[float]) -> str:
+    return ", ".join(pitch_words(p) for p in pitches) if pitches else "none"
+
+
+def held_rules(body: Body, items: Mapping[str, CuboidyModel], findings: List[Dict], notes: List[str]) \
+        -> Tuple[List[Dict], List[Dict]]:
+    """What is held in first person, per kind the profile names, standing and walking, at every
+    pitch of the look: whether any cell of it is in the frame above the hotbar (a warning where the
+    standard skin's is and none of this skin's is), and whether it or what first person draws of
+    the body comes between the eye and the near plane, there and while eating, drinking, drawing and
+    winding up (a warning)."""
+    rules = body.rules
+    shown = shown_of(body)
+    measured: List[Dict] = []
+    eyes: List[Dict] = []
+    things: Dict[str, Optional[Thing]] = {}
+    missing: List[str] = []
+
+    def thing(key: str) -> Optional[Thing]:
+        if key not in things:
+            things[key] = thing_of(rules, key, items)
+            if things[key] is None:
+                missing.append(key)
+        return things[key]
+
+    idle = body.playable("idle" + HOLD_SUFFIX)
+    walk = body.playable("walk" + HOLD_SUFFIX)
+    walk_clip = body.model.clips.get(walk)
+    phases = [0.0] if walk_clip is None else \
+        [walk_clip.duration * i / rules.walk_phases for i in range(rules.walk_phases)]
+    for kind in rules.held_kinds:
+        t = thing(kind["item"])
+        if t is None:
+            continue
+        carry = rules.carry_prefix + kind["item"].split(":", 1)[-1]
+        over = kind["hands"] or (carry if body.has(carry) else None)
+        over_at = rules.full_draw if kind["hands"] else 0.0
+        in_use = over is not None
+        seen: Dict[str, List[float]] = {"standing": [], "walking": []}
+        hit = None
+        turn = rules.eye_block_turn if rules.held_items[kind["item"]]["block"] else (0.0, 0.0)
+        holder = ""
+        for pitch in rules.look_pitches:
+            eye = Eye(rules, pitch)
+            for stance, base, times in (("standing", idle, [0.0]), ("walking", walk, phases)):
+                most = 0.0
+                for at in times:
+                    held = held_in(body, t, body.pose_of(base, at, over, over_at, pitch, hands=in_use, turn=turn),
+                                   in_use)
+                    holder = held.holder
+                    most = max(most, seen_share(eye, held, shown, rules.bar_share))
+                    near = at_the_eye(eye, held, t, shown, rules.eye_reach)
+                    if near is not None and (hit is None or round4(near[1]) < round4(hit[5][1])):
+                        hit = (stance, pitch, at, base, held.holder, near)
+                seen[stance].append(most)
+        measured.append({"kind": kind["name"], "holder": holder, "standing": [round4(s) for s in seen["standing"]],
+                         "walking": [round4(s) for s in seen["walking"]]})
+        standard = rules.standard_held[kind["name"]]
+        lost = {s: [p for p, share in zip(rules.look_pitches, seen[s]) if p in standard[s] and share < rules.seen_share]
+                for s in seen}
+        if lost["standing"] or lost["walking"]:
+            where = "; ".join(f"{s} looking {_pitch_list(lost[s])}" for s in ("standing", "walking") if lost[s])
+            findings.append(finding(
+                "warning", "held-out-of-view", holder, over or idle, None,
+                f"holding {kind['name']}, next to none of it is in the first-person frame above the hotbar, the "
+                f"rest out of the frame or behind what holds it, {where} (degrees, up positive)",
+                f"at least {number(rules.seen_share * 100, 0)} in a hundred of its cells in the frame at every pitch the "
+                f"standard skin shows {number(rules.bar_share * 100, 0)} in a hundred or more of its own: standing "
+                + _pitch_list(standard["standing"]) + "; walking " + _pitch_list(standard["walking"]),
+                f"carry it where the eye sees it as the look turns: the hand ({rules.hand}) or the seat further "
+                "out in front, or carried up and down with the look by \"look_hold\""
+                + _arm_room_words(body, idle), "4", rules))
+        if hit is not None:
+            stance, pitch, at, base, holder, (what, gap) = hit
+            eyes.append({"clip": over or base, "thing": what, "time": round4(at), "pitch": round4(pitch),
+                         "gap": round4(gap)})
+            findings.append(_eye_finding(body, what, over or base, at,
+                                         f"holding {kind['name']} {stance} and looking {pitch_words(pitch)}", gap,
+                                         "4"))
+    for clip, key in rules.eye_clips:
+        animation = body.model.clips.get(clip)
+        t = thing(key)
+        if animation is None or t is None:
+            continue
+        hands = clip in rules.eye_hands_clips
+        eye = Eye(rules, 0.0)
+        ticks = max(1, int(round(animation.duration * rules.hz)))
+        nearest = None
+        for k in range(ticks + 1):
+            at = min(animation.duration, k / rules.hz)
+            held = held_in(body, t, body.pose_of(idle, 0.0, clip, at, 0.0, hands=hands), hands)
+            near = at_the_eye(eye, held, t, shown, rules.eye_reach)
+            if near is not None and (nearest is None or round4(near[1]) < round4(nearest[1][1])):
+                nearest = (at, near)
+        if nearest is not None:
+            at, (what, gap) = nearest
+            eyes.append({"clip": clip, "thing": what, "time": round4(at), "pitch": 0, "gap": round4(gap)})
+            findings.append(_eye_finding(body, what, clip, at, "looking level", gap,
+                                         "7" if clip in rules.eye_mouth_clips else "4"))
+    if missing:
+        notes.append("what is held in first person is not checked for " + ", ".join(missing)
+                     + ": the check has no model of it (the kit's items/, rules 4)")
+    return measured, eyes
+
+
+def _arm_room_words(body: Body, clip: str) -> str:
+    rules = body.rules
+    if not body.turns_arm_with_look():
+        return ""
+    room = body.arm_room(clip, rules.arm, rules.forearm)
+    return (f"; the game turns {rules.arm} with the look, and \"{clip}\" leaves it {number(room[1], 0)} "
+            f"of the {number(rules.max_shoulder, 0)} degrees up it turns the shoulder by"
+            if room[1] < rules.max_shoulder else "")
+
+
+def _eye_finding(body: Body, what: str, clip: str, at: float, how: str, gap: float, section: str) -> Dict:
+    rules = body.rules
+    gap = round4(gap)
+    held = ":" in what
+    thing = "the held " + what.split(":", 1)[-1] if held else what
+    change = ("stop the grip 6.5 voxels from the lips, the bottle tipped up and back at the mouth, so its neck "
+              "and not its foot meets them" if clip == "drink"
+              else f"keep {thing} further from the eye, in front of the face")
+    return finding("warning", "in-the-eye", None if held else what, clip, at,
+                   f"{how}, {thing} comes {number(gap, 1)} voxels from the first-person eye, at the camera "
+                   f"(its near plane {number(rules.view_near, 1)} out): the view is filled by it, seen from inside "
+                   "or from its very surface",
+                   f"what first person draws, and what it holds, at least {number(rules.eye_reach, 1)} voxels from "
+                   "the eye", change, section, rules)
+
+
+def bed_rule(body: Body, findings: List[Dict]) -> Optional[Dict]:
+    """The body lying in a bed (rules 5.5): `lie` whole, at every tick of it, against the bed's
+    numbers: its lowest point off the pillow on the mattress or in the bedding (the head is the
+    pillow's), and nothing past the boards or the sides; what hangs lying down too (rules 3.3) and the
+    seats, which hold nothing in bed, left out."""
+    rules = body.rules
+    b = rules.bed
+    animation = body.model.clips.get(b["clip"])
+    if animation is None:
+        return None
+    # What hangs lying down too is hung by the game onto the bed and no further (rules 3.3), not
+    # where the clip leaves it: it and what hangs under it are left out.
+    children, _, known = body._index()
+    hung = body._subtrees(children, known, [part for part, always, _ in body.extensions()[3] if always])
+    corners: Dict[str, List[Tuple[float, float, float]]] = {}
+    for name, rp in body.model.project.parts.items():
+        if name in hung or name.startswith(rules.seat_prefix):
+            continue
+        try:
+            mesh = body.model.build_mesh(name)
+        except KeyError:
+            continue
+        pos = mesh.positions
+        corners[name] = sorted({(pos[i], pos[i + 1], pos[i + 2]) for i in range(0, len(pos) - 2, 3)})
+    floating = deepest = None
+    ends = {}  # (axis, side) -> (value, part, time): the furthest any corner goes that way
+
+    def further(axis: int, side: int, value: float, part: str, at: float) -> None:
+        got = ends.get((axis, side))
+        if got is None or side * value > side * got[0]:
+            ends[(axis, side)] = (value, part, at)
+    ticks = max(1, int(round(animation.duration * rules.hz)))
+    for k in range(ticks + 1):
+        at = min(animation.duration, k / rules.hz)
+        pose = body.sample(b["clip"], at) or {}
+        low = None
+        for placed in body.model.placements(pose):
+            if not placed.visible or placed.name not in corners:
+                continue
+            for c in corners[placed.name]:
+                x, y, z = _placed(placed, c)
+                on_the_pillow = -b["pillowSide"] <= x <= b["pillowSide"] and b["pillowFoot"] <= z <= b["pillowHead"]
+                if not on_the_pillow and (low is None or y < low[0]):
+                    low = (y, placed.name)
+                further(0, -1, x, placed.name, at)
+                further(0, 1, x, placed.name, at)
+                further(2, -1, z, placed.name, at)
+                further(2, 1, z, placed.name, at)
+        if low is None:
+            continue
+        if floating is None or low[0] > floating[0]:
+            floating = (low[0], low[1], at)
+        if deepest is None or low[0] < deepest[0]:
+            deepest = (low[0], low[1], at)
+    if floating is None:
+        return None
+    # The numbers as the measures keep them, so the lines read alike wherever they are printed.
+    floating, deepest = (round4(floating[0]),) + floating[1:], (round4(deepest[0]),) + deepest[1:]
+    ends = {k: (round4(v[0]),) + v[1:] for k, v in ends.items()}
+    eps = rules.bed_slack
+
+    def bad(part, at, measured, expected, change):
+        findings.append(finding("warning", "bed", part, b["clip"], at, measured, expected, change, "5.5", rules))
+    if floating[0] > b["top"] + eps:
+        bad(floating[1], floating[2],
+            f"lying in a bed, the lowest point off the pillow ({floating[1]}) is at y {number(floating[0], 1)}, "
+            f"{number(floating[0] - b['top'], 1)} over the mattress (its top at y {number(b['top'], 0)}): "
+            "the body lies in the air",
+            f"the lowest point between y {number(b['top'], 0)} and {number(b['into'], 0)}",
+            f"lower the body in \"{b['clip']}\" by {number(floating[0] - b['top'], 1)} or more")
+    if deepest[0] < b["under"] - eps:
+        bad(deepest[1], deepest[2],
+            f"lying in a bed, the lowest point off the pillow ({deepest[1]}) is at y {number(deepest[0], 1)}, under the "
+            f"mattress (its underside at y {number(b['under'], 0)})",
+            f"the lowest point between y {number(b['top'], 0)} and {number(b['into'], 0)}",
+            f"raise the body in \"{b['clip']}\" by {number(b['into'] - deepest[0], 1)}")
+    head, foot = ends[(2, 1)], ends[(2, -1)]
+    if head[0] > b["head"] + eps:
+        bad(head[1], head[2], f"lying in a bed, {head[1]} reaches z {number(head[0], 1, sign=True)}, past the "
+            f"headboard (its far face at z {number(b['head'], 0, sign=True)})",
+            f"the whole body between z {number(b['head'], 0, sign=True)} and {number(b['foot'], 0)}",
+            f"move the body in \"{b['clip']}\" toward the feet, or bend it")
+    if foot[0] < b["foot"] - eps:
+        bad(foot[1], foot[2], f"lying in a bed, {foot[1]} reaches z {number(foot[0], 1)}, past the "
+            f"footboard (its far face at z {number(b['foot'], 0)})",
+            f"the whole body between z {number(b['head'], 0, sign=True)} and {number(b['foot'], 0)}",
+            f"move the body in \"{b['clip']}\" toward the head, or bend it")
+    for end, side in ((ends[(0, -1)], -1), (ends[(0, 1)], 1)):
+        if side * end[0] > b["side"] + eps:
+            bad(end[1], end[2], f"lying in a bed, {end[1]} reaches x {number(end[0], 1, sign=True)}, past the bed's "
+                f"side (x {number(-b['side'], 0)} to {number(b['side'], 0)})",
+                f"the whole body between x {number(-b['side'], 0)} and {number(b['side'], 0)}",
+                f"bring it in, in \"{b['clip']}\"")
+    return {"lowest": round4(deepest[0]), "highestLowest": round4(floating[0]),
+            "x": [round4(ends[(0, -1)][0]), round4(ends[(0, 1)][0])], "z": [round4(foot[0]), round4(head[0])]}
+
+
+def hidden_seats(body: Body, findings: List[Dict]) -> List[str]:
+    """A seat hidden at rest that no clip shows: what it holds is drawn on no screen (rules 3)."""
+    rules = body.rules
+    out: List[str] = []
+    for name, _ in body.parts:
+        if not name.startswith(rules.seat_prefix) or body.model.rest_visible(name):
+            continue
+        shown = any(key.visible is True for clip in body.model.clips.values() if name in clip.parts
+                    for key in clip.parts[name].keys.values())
+        if shown:
+            continue
+        out.append(name)
+        item = name[len(rules.seat_prefix):]
+        findings.append(finding(
+            "warning", "hidden-seat", name, None, None,
+            f"the seat is hidden at rest (\"visible\": false) and no clip shows it, so the {item} on it is drawn on "
+            "no screen, the wearer's own included",
+            "a seat shown, with one empty cell (\"size\": [1, 1, 1], \"voxels\": [[\".\"]])",
+            f"take \"visible\": false off {name}", "3", rules))
+    return out
+
+
+def sidestep_note(body: Body, notes: List[str]) -> Optional[Dict]:
+    """How far the thighs open walking sideways (rules 5), against the standard skin's: a note where
+    they open far less."""
+    rules = body.rules
+    s = rules.sidestep
+    animation = body.model.clips.get(s["clip"])
+    names = [n for n, _ in body.parts]
+    right, left = s["thighs"]
+    if animation is None or right not in names or left not in names:
+        return None
+    widest = {right: 0.0, left: 0.0}
+    lift = 0.0
+    for i in range(rules.room_samples + 1):
+        pose = body.sample(s["clip"], animation.duration * i / rules.room_samples) or {}
+        world = body.model.world_transforms(pose)
+        for name, out in ((right, 1.0), (left, -1.0)):
+            m = _turn(world[name].quat)
+            dx, dy, dz = -m[1], -m[4], -m[7]
+            widest[name] = max(widest[name], degrees(math.atan2(out * dx, -dy)))
+            lift = max(lift, degrees(math.atan2(-dz, -dy)))
+    widest = {k: round4(v) for k, v in widest.items()}
+    lift = round4(lift)
+    measured = {"right": widest[right], "left": widest[left], "lift": lift}
+    if min(widest.values()) < s["noteBelow"]:
+        notes.append(f"walking sideways (rules 5): over \"{s['clip']}\" {right} opens at most "
+                     f"{number(widest[right], 0)} degrees out to the side and {left} {number(widest[left], 0)}, the "
+                     f"knee lifted at most {number(lift, 0)} forward; the standard skin's open "
+                     f"{number(s['standardOpen'], 0)} each way, the knee lifted {number(s['standardLift'], 0)}, "
+                     "so walking sideways this skin's legs barely part")
+    return measured
 
 
 # --- the rules, one each -------------------------------------------------------------------
@@ -1460,8 +2153,9 @@ def limit_finding(limit: str, count: float, most: float, rules: Rules) -> Dict:
 
 # --- the check -----------------------------------------------------------------------------
 
-def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
-    """One skin's check as the game's `skin check --json` writes it."""
+def check(model: CuboidyModel, rules: Rules, name: str, items: Optional[Mapping[str, CuboidyModel]] = None) -> Dict:
+    """One skin's check as the game's `skin check --json` writes it; `items`, the held items' models
+    by key (load_items), for what first person shows of them."""
     body = Body(model, rules)
     findings: List[Dict] = []
     notes: List[str] = []
@@ -1496,6 +2190,11 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
                 "holderInView": None,
                 "limits": limit_measures,
                 "drawnArrow": None,
+                "held": [],
+                "inTheEye": [],
+                "bed": None,
+                "hiddenSeats": [],
+                "sidestep": None,
             },
         }
     # The hand as the game holds by it: a published socket whose part declares no such socket is no
@@ -1511,13 +2210,19 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
         if socket not in resolved:
             notes.append(f"the published socket {socket} names {published.socket} on {published.part}, which declares "
                          "no such socket: nothing hangs on it (rules 4)")
+    held: List[Dict] = []
+    eyes: List[Dict] = []
     if hand:
         mouth_rule(body, notes, bites)
         notes.extend(first_person_notes(body, carry_across_the_look(body)))
+        held, eyes = held_rules(body, items or {}, findings, notes)
     else:
         notes.append(f"no {rules.hand}: what it holds floats in front of it, and the food at the mouth and what first "
                      "person shows of what is held are not checked (rules 4)")
+    bed = bed_rule(body, findings)
+    seats = hidden_seats(body, findings)
     idle = idle_rule(body, notes)
+    sidestep = sidestep_note(body, notes)
     arrow = drawn_arrow(body)
     arrow_off = arrow is not None and arrow["off"] > rules.arrow_max_off
     if arrow_off:
@@ -1550,6 +2255,11 @@ def check(model: CuboidyModel, rules: Rules, name: str) -> Dict:
             "limits": limit_measures,
             "drawnArrow": None if arrow is None else {k: (round4(v) if isinstance(v, float) else v)
                                                       for k, v in arrow.items()},
+            "held": held,
+            "inTheEye": eyes,
+            "bed": bed,
+            "hiddenSeats": seats,
+            "sidestep": sidestep,
         },
     }
 
@@ -1631,6 +2341,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("body", help="the body: one .json file (or a package folder)")
     parser.add_argument("--profile", default=PROFILE, help="the game's skin-profile.json")
     parser.add_argument("--json", action="store_true", help="write the check as one JSON document")
+    parser.add_argument("--items", default=ITEMS, help="the held items' models (default: items/ beside the kit)")
     args = parser.parse_args(argv)
     rules = load_rules(args.profile)
     try:
@@ -1638,7 +2349,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (OSError, ValueError, UnicodeDecodeError) as e:
         print(f"[skin] {args.body}: not read: {e}")
         return 1
-    report = check(model, rules, name_of(args.body))
+    report = check(model, rules, name_of(args.body), load_items(args.items, list(rules.held_items)))
     if args.json:
         sys.stdout.write(to_json(report) + "\n")
     else:

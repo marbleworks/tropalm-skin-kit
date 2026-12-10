@@ -174,7 +174,13 @@ def bite_time(body: check.Body, clip: str) -> float:
     """The tick of the clip at which the grip comes nearest the mouth (the check's own bite)."""
     notes: List[str] = []
     bites: List[Dict] = []
-    check.mouth_rule(body, notes, bites)
+    # The scene's own clip measured, whether or not the check notes it (the drink is measured by what
+    # reaches the eye, and pictured at its bite all the same).
+    told, body.rules.mouth_clips = body.rules.mouth_clips, [clip]
+    try:
+        check.mouth_rule(body, notes, bites)
+    finally:
+        body.rules.mouth_clips = told
     for bite in bites:
         if bite["clip"] == clip:
             return bite["time"]
@@ -362,7 +368,7 @@ def run(body_path: str, out_dir: str, profile_path: str = check.PROFILE, code: O
         print(f"[skin] {body_path}: not read: {e}")
         return 2
     name = check.name_of(body_path)
-    report = check.check(model, rules, name)
+    report = check.check(model, rules, name, check.load_items(ITEMS, list(rules.held_items)))
     said = check.version_notes(model, rules.profile) + check.lines(report, body_path, rules)
     for line in said:
         print(line)

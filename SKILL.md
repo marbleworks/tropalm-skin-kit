@@ -31,8 +31,19 @@ asks for little.
    looked. If you cannot open the picture, say so. Fix the script for what the lines say and the
    pictures show wrong, and run it again, until no line starts with `fault:` or `warning:` and
    the pictures show what the person asked for. A `note:` is information.
-5. **Hand back one file**: the body (under 2 MB; under 680 KB is better), and the last
-   `sheet.png`.
+5. **Play it** before handing it in: `python -I <kit>/play.py skin.json`. It plays the body
+   through the game's real play with no game -- standing, walking every way, running, turning,
+   looking up and down, crouching, jumping, falling, every clip the game lays on a person, a blow
+   taken, the emotes, lying in a bed, and the first-person look from straight up to straight down
+   with each kind of thing held -- moving it as the game moves a body, and draws it from the
+   game's four cameras into `out/play/`: a sheet per segment, the sweeps, and `measures.txt`
+   with the check's lines and what the play measured (what is held in first person at each
+   pitch, how near the eye it comes, how high the body lies in the bed, the parts through each
+   other, the highest point). It takes some minutes. **Look** at every sheet and read
+   `measures.txt`; say each sheet's code. Fix what is not what the person asked for, and play
+   it again.
+6. **Hand back one file**: the body (under 2 MB; under 680 KB is better), the last `sheet.png`
+   and the last `out/play/` sheets.
 
 ## What the game asks
 
@@ -57,7 +68,10 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   under both names; make a clip its own only where the copy would look wrong on this skin.
 - **The bow and the guitar** hang on `hand-r`: `draw`, `play` and `pluck` move what holds, and
   the item moves with it. A part named `held_bow` or `held_guitar` (a seat) poses it apart
-  from the hand, if the body wants that. On `hand-r` the bow is carried upright, its string
+  from the hand, if the body wants that. **Keep a seat shown**: what it holds hangs on the seat's
+  own place and is drawn only while the seat is, so a seat with `"visible": false` (and no clip
+  showing it) hides the bow or guitar on it. A seat has nothing to draw: give it one empty cell
+  (`"size": [1, 1, 1]`, `"voxels": [["."]]`). On `hand-r` the bow is carried upright, its string
   outside the fist; turn it in `draw` so the arrow points forward, where the body looks. A limb
   with no wrist holds the arrow across itself: turning the bow half round about its own up on a
   `held_bow` seat at the grip while the limb comes up brings the arrow forward. The check notes
@@ -77,6 +91,10 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   pictures draw nothing held on such a skin; the game does.
 - **The look** is a clip whose clock is the pitch: its time is (pitch + 90) / 100 seconds, 0.9 is
   level, and what it keys is added to the pose.
+- **What `look` turns is the head** (section 5.2), whatever the parts are called: the game leaves
+  those parts and what hangs on them undrawn when a wall brings the camera in to the eye, and draws
+  only them for a spectator. Key only the head and what carries it (a neck): a `look` that turns
+  the torso hides the arms with it.
 - **The face** moves by two clips laid last, over everything, as the look is: what they key is
   added (`rot`, `pos`), multiplied (`scale`), and `visible` taken where they key it. `blink`
   plays once through when the game says, a blink every few seconds: eyes open at its start and
@@ -103,9 +121,26 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   about 2 mm, whatever the part's scale. The plates of one layer lie on one plane, so a clip that
   shows one hides the one it replaces. The check warns of two parts that keep their places to each
   other and are drawn at once with faces of different colours on one plane where they overlap.
-- **Eating and drinking** bring the `hand-r` grip to the mouth. A skin whose mouth is not the
-  middle of its face (a beak's tip, a snout) may publish a socket named `mouth` there. Where the
-  grip is off the mouth, the check says so in a note.
+- **Eating** brings the `hand-r` grip to the mouth. **Drinking** brings the bottle's neck to it,
+  and the bottle hangs by its foot: the grip is the middle of its base, and the bottle stands up
+  out of the fist along the socket's +Y, 3.5 voxels across and 6.5 long. Stop the grip 6.5
+  voxels from the lips, back along the bottle's axis, with +Y tipped up and back at the mouth
+  (at 45 degrees, about 4.5 below and 4.5 in front). A grip brought to the lips puts the bottle
+  through the head and, in first person, through the camera, which sees from 0.8 out from the eye
+  (21.6 up); the check warns of anything held, or anything first person draws of the body,
+  nearer the eye than `checks.inTheEye.reach` (`in-the-eye`). A skin whose
+  mouth is not the middle of its face (a beak's tip, a snout) may publish a socket named `mouth`
+  there. Where the food's grip is off the mouth, the check says so in a note.
+- **Lying in a bed** (section 5.5 of the rules; the numbers are `checks.bed` in the profile):
+  the game stands the body's origin on the bed 5 voxels over the mattress and plays `lie` whole,
+  so the clip lowers and lays the body itself: face up toward +y, head toward +z, its lowest
+  point off the pillow between y -5 (on the mattress) and -7 (in the bedding), the head on the
+  pillow (top at y -3), nothing past the headboard (its face z +5, 2 thick) or the footboard (z
+  -21, 2 thick), within x -7 to 7. The check warns of a body lying in the air (`bed`).
+- **What is held stays in view, out of the eye** (section 4): where the standard skin shows what
+  it holds in first person, show some of yours (`firstPerson.held` in the profile; the check
+  warns `held-out-of-view`, at each pitch and standing or walking); and nothing held, nothing
+  first person draws, comes into the eye (`in-the-eye`).
 - **The idle breathes**: the part the body looks with stays still in it. A turn in it is told in
   a note.
 - **Names** matter only where section 3 of the rules says (`head`, `arm-r`, `foot-*`,

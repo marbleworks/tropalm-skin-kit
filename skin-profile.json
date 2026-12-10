@@ -1,6 +1,6 @@
 {
   "format": "skin-profile",
-  "version": 9,
+  "version": 10,
   "about": "What a game asks of a skin a person wears: written by the game from its own code (Tropalm.Headless `skin profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive. Every clip under clips is one the game plays by name: none is required, a skin without one does not do that motion and its check says so in a warning, and one \"with\" hand-r is played, and told missing, only on a skin that publishes it.",
   "game": "tropalm",
   "rulesDoc": "docs/rules/custom_skins.md",
@@ -531,7 +531,18 @@
     "packageScale": 0.5,
     "blockScale": 0.3333,
     "clearOfTheHand": 1.01,
-    "what": "an item drawn from its own package is hung by its origin on the socket at this scale of its own voxels (docs/rules/item_orientation.md)",
+    "what": "an item drawn from its own package is hung by its origin on the socket at this scale of its own voxels (docs/rules/item_orientation.md), by its own grip where it publishes one",
+    "grip": "grip",
+    "eyeBlock": {
+      "side": 2.6667,
+      "raise": 1,
+      "cells": 8,
+      "armTurn": [
+        4,
+        5
+      ],
+      "what": "a block held, as first person draws it: a cube side voxels a side standing raise up the hand from the grip, the holding arm turned armTurn degrees toward the body's left and up; the check measures it as cells to a side"
+    },
     "float": {
       "at": [
         4,
@@ -572,6 +583,233 @@
       75,
       89.99
     ],
+    "hotbarTop": 0.9136,
+    "held": {
+      "items": {
+        "tropalm:oak_plank": {
+          "block": true,
+          "hold": "grip"
+        },
+        "tropalm:iron_sword": {
+          "block": false,
+          "hold": "grip"
+        },
+        "tropalm:cooked_meat": {
+          "block": false,
+          "hold": "palm"
+        },
+        "tropalm:water_bottle_clean": {
+          "block": false,
+          "hold": "grip"
+        },
+        "tropalm:bow": {
+          "block": false,
+          "hold": "grip"
+        },
+        "tropalm:stone_spear": {
+          "block": false,
+          "hold": "grip"
+        }
+      },
+      "kinds": [
+        {
+          "name": "a block",
+          "item": "tropalm:oak_plank",
+          "hands": null
+        },
+        {
+          "name": "a sword",
+          "item": "tropalm:iron_sword",
+          "hands": null
+        },
+        {
+          "name": "food",
+          "item": "tropalm:cooked_meat",
+          "hands": null
+        },
+        {
+          "name": "the bow carried",
+          "item": "tropalm:bow",
+          "hands": null
+        },
+        {
+          "name": "the bow drawn",
+          "item": "tropalm:bow",
+          "hands": "draw"
+        },
+        {
+          "name": "the spear carried",
+          "item": "tropalm:stone_spear",
+          "hands": null
+        },
+        {
+          "name": "the spear wound up",
+          "item": "tropalm:stone_spear",
+          "hands": "throw"
+        }
+      ],
+      "walkPhases": 8,
+      "seenShare": 0.02,
+      "barShare": 0.2,
+      "standardSkin": {
+        "a block": {
+          "standing": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            89.99
+          ],
+          "walking": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            89.99
+          ]
+        },
+        "a sword": {
+          "standing": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            89.99
+          ],
+          "walking": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            89.99
+          ]
+        },
+        "food": {
+          "standing": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            89.99
+          ],
+          "walking": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15,
+            30,
+            45,
+            60,
+            75,
+            89.99
+          ]
+        },
+        "the bow carried": {
+          "standing": [
+            -89.99,
+            -75,
+            -60
+          ],
+          "walking": [
+            -89.99,
+            -75,
+            -60
+          ]
+        },
+        "the bow drawn": {
+          "standing": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15
+          ],
+          "walking": [
+            -89.99,
+            -75,
+            -60,
+            -45,
+            -30,
+            -15,
+            0,
+            15
+          ]
+        },
+        "the spear carried": {
+          "standing": [
+            -89.99,
+            -75,
+            -60
+          ],
+          "walking": [
+            -89.99,
+            -75,
+            -60,
+            -45
+          ]
+        },
+        "the spear wound up": {
+          "standing": [
+            60,
+            75,
+            89.99
+          ],
+          "walking": [
+            60,
+            75,
+            89.99
+          ]
+        }
+      },
+      "what": "what first person shows of what is held, measured on the item's own cells, each kind standing (idle_hold) and walking (walk_hold at walkPhases instants of its stride), with the kind's hands clip laid over the carry at the drawn arrow's instant, or its hold_<item> clip, at every one of lookPitches: the share of its cells in the frame above hotbarTop (a share of the frame's height from its top) and not behind what first person draws of the body; standardSkin the pitches at which the standard skin shows barShare of its own or more, where a skin showing less than seenShare is warned of"
+    },
     "standardSkin": {
       "gripInViewAt": [
         -89.99,
@@ -592,8 +830,7 @@
   "checks": {
     "mouth": {
       "clips": [
-        "eat",
-        "drink"
+        "eat"
       ],
       "socket": "mouth",
       "without": "the middle of the front face of the part the body looks with",
@@ -634,6 +871,61 @@
       },
       "maxOff": 20,
       "what": "at full draw (\"draw\" at its time, laid over \"idle_hold\", looking level) the bow hangs on the seat, or else on the socket, turned as it is there, and the arrow on its string points arrowInTheHold in that frame; past maxOff degrees from where the body looks (-z) the check tells it in a note and a line of the card; a skin with neither holds the bow floating, turned by the game, and is not measured"
+    },
+    "inTheEye": {
+      "clips": [
+        {
+          "clip": "eat",
+          "item": "tropalm:cooked_meat",
+          "hands": false,
+          "section": "7"
+        },
+        {
+          "clip": "drink",
+          "item": "tropalm:water_bottle_clean",
+          "hands": false,
+          "section": "7"
+        },
+        {
+          "clip": "draw",
+          "item": "tropalm:bow",
+          "hands": true,
+          "section": "4"
+        },
+        {
+          "clip": "throw",
+          "item": "tropalm:stone_spear",
+          "hands": true,
+          "section": "4"
+        }
+      ],
+      "reach": 1.2,
+      "what": "the camera inside what is held: the nearest point of any cell of what is held, or of what first person draws of the body, in front of the eye nearer than reach voxels, while each clip plays over the carry looking level (every tick) and in the carry of every held kind (firstPerson.held), is warned of"
+    },
+    "bed": {
+      "clip": "lie",
+      "top": -5,
+      "into": -7,
+      "under": -8,
+      "head": 7,
+      "foot": -23,
+      "side": 7,
+      "slack": 0.1,
+      "pillowSide": 5,
+      "pillowFoot": -1,
+      "pillowHead": 4,
+      "what": "a body in a bed, in its own voxels from the origin the game stands on the bed, face up, head to +z (docs/rules/custom_skins.md 5.5): the clip whole at every tick, its lowest point off the pillow (x within pillowSide, z from pillowFoot to pillowHead) between top and into, over top in the air, under under through the mattress; nothing past head or foot along it (the far faces of the headboard and the footboard, each two voxels thick) or side across it; within slack is on the line; what hangs always and the seats are left out"
+    },
+    "sidestep": {
+      "clip": "sidestep",
+      "thighs": [
+        "thigh-r",
+        "thigh-l"
+      ],
+      "standardOpen": 24,
+      "standardLift": 28,
+      "noteBelow": 20,
+      "what": "how far each thigh's length turns out to the side of straight down over the clip, and forward, in degrees; the standard skin's, and under noteBelow either way a note says so"
     },
     "samePlane": {
       "stepsPerVoxel": 32,

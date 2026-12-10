@@ -75,12 +75,20 @@ looks at part names.
 
 | name | what the game does with it |
 |---|---|
-| `head` | **A person's hair is hung on it** unless the body has a part named `hair...`; **a face is drawn on it** if its cells carry `skin` and the body declares no `eyes`. A spectator's body is drawn as this part and what hangs on it. A skin with no `look` clip has it pitched with the look (5.2) |
+| `head` | **A person's hair is hung on it** unless the body has a part named `hair...`; **a face is drawn on it** if its cells carry `skin` and the body declares no `eyes`. A skin with no `look` clip has it pitched with the look, and it is then that skin's head (5.2) |
 | `foot-r`, `foot-l` | **Footsteps**, on a skin that gives no part a `stepAt` (3.1): the walk puts the right down at the start of its stride and the left halfway, and the step sounds from the ground under that foot (`FigureRig.DefaultSteps`). Each one the body has sounds |
 | `torso`, `hips`, `arm-*`, `forearm-*`, `thigh-*`, `shin-*`, `foot-*` | **Clothes** hang on these, unless the body dresses itself (an `outfit` region, section 8) |
 | `arm-r` | **The game turns it with the look** while the body stands, walks or falls, if `hand-r` hangs under it and the body's look clips move nothing from `hand-r`'s part up (`FigureRig.TurnsArmWithLook`), as the person's. A held block raised before the eye in first person and a blow's flinch turn it on any skin |
 | `held_<item>` | A **seat**: where that item is hung instead of the hand (`held_bow`, `held_guitar`; `HeldItemRoute.SeatOf`). Under a part a hand socket is on, it holds the item whenever it is held; anywhere else, only while a clip that plays, draws or carries the item plays (`play`, `draw`, `hold_<item>`), and that clip puts the seat where the hand holding the item is |
 | `hair...`, `outfit...` | The body's own hair and outfit sets; the game then hangs none of its own |
+
+**A seat is shown while its part is shown.** What a seat holds hangs on the seat's own place (its
+pivot and its turn), and the game draws it only while the pose draws that part. A seat that is
+hidden at rest (`"visible": false`) and that no clip shows (`"visible": true` keyed on it) hides
+what it holds: the bow or the guitar on it is drawn on no screen, the wearer's own included. A
+seat has nothing of its own to draw, so leave it shown and give it one empty cell
+(`"size": [1, 1, 1]`, `"voxels": [["."]]`); a one-cell part of a fully see-through colour does as
+well. A clip that keys `visible` on a seat shows and hides what it holds along with it.
 
 ### 3.1 Saying it on the part
 
@@ -210,11 +218,18 @@ loads all the same.
   one; on a skin whose hand hangs under `arm-r`, by the game turning that arm (section 3).
 - **First person shows the parts the body marks `firstPerson` (3.1)**, or, where it marks none,
   the parts the hand sockets are on, with what hangs under them and the seats, and nothing else
-  of the body. Whether what is held, or what holds it, is in view, and
-  where, is **the maker's choice**: the hotbar already says what is held. The skin check tells
-  where it is against the standard skin's (section 9). The person's: its fist in the lower
-  right, the grip 24 degrees right of and 28 below the middle of the view looking level, in view
-  from straight down to 15 up and at 45 and 60 up, 7.7 voxels from the eye at the nearest.
+  of the body. Where what is held, or what holds it, is in view is **the maker's choice**: the
+  hotbar already says what is held. **But where the standard skin shows what it holds, a skin
+  shows some of its own**: a block, a sword, food, the bow carried and drawn, the spear carried
+  and wound up, standing and walking, at every pitch of the look where the standard skin shows a
+  fifth or more of the thing, a skin shows at least 2 in a hundred of the thing's cells in the
+  frame, above the hotbar and not behind what holds it; less, and the skin check warns
+  (`held-out-of-view`, section 9). **Nothing held, and nothing first person draws of the body,
+  comes into the eye**: nearer the eye than 1.2 voxels, a voxel and a half of the camera's near
+  plane, the view is filled by it, seen from inside or from its very surface; the check warns of
+  it in the carry at any pitch and while eating, drinking, drawing and winding up (`in-the-eye`).
+  The person's: its fist in the lower right, the grip 24 degrees right of and 28 below the middle
+  of the view looking level, 7.7 voxels from the eye at the nearest.
 
 ## 5. Clips
 
@@ -231,7 +246,7 @@ rest pose (a base clip), or does nothing (a one-shot or a hands clip).
 | `sidestep` | moving to the side or backward, blended into the walk | base, loop | 0.6 | the walk | every skin |
 | `sidestep_hold` | the same, something held | base, loop | 0.6 | `sidestep` | `hand-r` only |
 | `sleep` | after two minutes of nothing | base, loop | 3.6 | stands at rest | every skin |
-| `lie` | in a bed | base, loop | 3.6 | stands at rest in the bed | every skin |
+| `lie` | in a bed (5.5) | base, loop | 3.6 | stands at rest in the bed | every skin |
 | `attack` | every swing: a blow, a block broken | one-shot | 0.32 to 0.5 | nothing moves | every skin |
 | `use` | a use or an interact with no motion of its own: a block put down, a torch, a seed, a can, a lever, a door, a chest | one-shot | 0.25 or less | nothing moves | every skin |
 | `eat` | a meal begun (`EatingComponent`) | one-shot | **1.3** (26 ticks) | nothing moves | every skin |
@@ -358,6 +373,14 @@ It is how a skin that holds with its beak, its tail or its whole neck carries wh
 where it looks: a neck that holds with its beak bends forward as the body looks down, so the
 beak and the sword come down with the view. Without it the body looks by `look` holding or not.
 
+**What `look` turns is the skin's head**, whatever it is called: the parts `look` keys, and what
+hangs on them (on a skin with no `look` clip, the part named `head`). Wherever the game leaves the
+head out or shows only the head, it means these parts: when a wall brings the camera in to the eye
+from behind the body, before its face or round it, that screen does not draw them (nor whatever
+else stands between the camera and the eye), and a spectator's body is drawn as them alone,
+see-through. So key in `look` only the head and what carries it, such as a neck: a `look` that
+turns the torso makes the torso the head, and the arms hung on it go with it.
+
 ### 5.3 The face
 
 **`blink` and `talk` move the face**, every skin's, the standard one's included: they are laid
@@ -431,6 +454,39 @@ instant it keys), a part the clip does not key at its rest visibility; each clip
 Faces of one colour are passed over: whichever shows, it looks the same. The planes are read at
 rest, as the game meshes and places each part.
 
+### 5.5 Lying in a bed
+
+**`lie` is the whole base clip while the body is in a bed** (`LocomotionClips.LayersFor`; the look
+and the face go over it as over any base clip). The game places the body and the clip
+lays it down. The body's **origin** (the point between the feet, `y = 0` of the skin) is stood on
+the head half of the bed, in the middle of its cell, **as high as the headboard** (14/16 of a
+block, the top of the head half's collision box: `BedBlockInstance.RestingPoint`), facing the foot
+of the bed. Nothing else lowers it: a `lie` that only turns the body flat leaves it lying in the
+air, 5 voxels over the mattress.
+
+The bed in the skin's own voxels, origin at 0, as the body in a bed is turned (its face up toward
++y, its head toward +z, its feet toward -z):
+
+| what | where |
+|---|---|
+| mattress | top at y -5; x -7 to 7; from z +5 (the headboard) to z -21 (the footboard); its underside at y -8 |
+| pillow | top at y -3; x -5 to 5; z -1 to +4 |
+| headboard | face at z +5, top at y 0 |
+| footboard | face at z -21, top at y -4 |
+
+**`lie` puts the back on the mattress, the head on the pillow, and nothing past either board.**
+The body's lowest point goes between y -5 (resting on the mattress) and y -7 (two voxels into the
+bedding); above -5 it lies in the air, and below -8 it goes through the mattress. The head lies on
+the pillow, its lowest point under the pillow's top (y -3) and within x -5 to 5, z -1 to +4. The
+whole body stays between the boards, from z +5 to z -21, which is 26 voxels long, so a body longer
+than that lies bent or aslant, and within x -7 to 7. Each board is 2 voxels thick: what goes into
+a board is hidden in it, what goes past its far face (z +7, z -23) shows through behind the bed.
+
+The skin check warns (`bed`) where `lie`, at any tick, has its lowest point off the pillow above
+y -5 or below -8, or anything past a board's far face or the sides, each by more than a tenth of a
+voxel. What hangs lying down too (`"when": "always"`, 3.3) is hung onto the bed by the game and
+left out, and so are the seats.
+
 ## 6. Idle
 
 **`idle` breathes and does nothing else**: the body rises and settles over its four seconds and
@@ -447,7 +503,18 @@ tells a turn in a note, and marks nothing (9).
   dipping to it for each bite. Where the grip is off the mouth at the bite, the skin check says
   so in a note and marks nothing (9).
 
-- **`drink`: the bottle's neck at the lips**, the head tipped back for the swallows.
+- **`drink`: the bottle's neck at the lips**, the head tipped back for the swallows. **The bottle
+  hangs by its foot**: the grip is the middle of the bottom of its base, and the bottle stands up
+  out of the fist along the socket's +Y, 3.5 voxels across and 6.5 long (a half-size model, its
+  neck the top 2.5), so the grip is not where the neck is. To bring the neck to the lips, stop the
+  grip 6.5 voxels from them, back along the bottle's axis, with the socket tipped so that +Y
+  points up and back at the mouth (tipped 45 degrees, the grip is about 4.5 below and 4.5 in
+  front of the lips). A grip brought to the lips, the bottle tipped to the mouth, runs the bottle
+  on through the head and, in first person, through the camera, which sees from 0.8 out from the
+  eye (21.6 on the axis): the view fills with the inside of the bottle. The check measures what
+  reaches the eye (`in-the-eye`, section 4 and `checks.inTheEye` in the profile), not the grip
+  against the mouth: the bottle's foot says nothing of where its neck goes.
+
 - **`drink_hands`: water cupped up to the mouth**, the head dipping into it.
 - **A skin may publish `mouth`**, a socket at the middle of its mouth (`"sockets": {"mouth":
   {"part": "bird-head", "socket": "mouth"}}`). It is optional: the skin check (section 9)
@@ -494,19 +561,31 @@ while wearing your skin is kept for your skin alone (`AuthoredRosterStore.WearBo
      the standard skin and nothing else is checked. The card wears the warning triangle.
    - **Warning**: a clip the game plays missing (5), each one alike: that motion
      does not play; a length that is not the world's (5): the food stays in the hand after
-     the clip, or the motion is cut; and two parts that keep their places to each other, drawn at
+     the clip, or the motion is cut; two parts that keep their places to each other, drawn at
      once, laying faces of different colours on one plane where they overlap (5.4): which shows
-     there is the order the screen draws them in. The card wears the (i).
+     there is the order the screen draws them in; what is held out of first person's frame where
+     the standard skin's is in it (`held-out-of-view`, 4); what is held, or what first person draws
+     of the body, at the eye (`in-the-eye`, 4 and 7); lying in the air over the bed, through the
+     mattress, or past a board or the sides (`bed`, 5.5); and a seat hidden at rest that no clip
+     shows, so what it holds is drawn on no screen (`hidden-seat`, 3). The card wears the (i).
    - **Note**: the food off the mouth at the bite (7);
      the part the body looks with turning over
      the idle (6); a part that hangs from nothing, a `clear` naming no other part, and the cells
      of a hanging part that start inside a part it clears (3.3); what first person shows against
-     the standard skin (4): what is held out of
-     the view looking level, or at a pitch where the person's is in it; held nearer the eye than
-     the person's; nothing of what first person draws of the body in view; and a value or a
+     the standard skin (4): the grip nearer the eye than the person's, and nothing of what first
+     person draws of the body in view; thighs the sidestep opens less than 20 degrees out to the
+     side either way, where the standard skin's open 24 (5); and a value or a
      field of the game's own that was left out (3.1). These are for the maker to read, and mark
      nothing, but one: the arrow on the string at full draw pointing more than 20 degrees off
      where the body looks (5), which the card also lists, with the (i), and which way.
+
+4. **The kit's real play** (`play.py`, `python -I play.py <skin.json>`): the skin played through
+   the game's real play with no game, moved as the game moves a body and drawn from the game's
+   four cameras, with what the play measured beside the pictures (`measures.txt`). It is held to
+   the game's own motion frame by frame (`scripts/test.py`, "kit play parity"). A maker plays a
+   skin through it, and looks at every sheet, before handing the skin in. What it does not show:
+   the game's light, a wall pulling the camera in, knockback and collisions, the forearms the game
+   swaps in for a fist or an open palm, the arrow on the string.
 
    A skin is worn whatever its card says. Where the mouth is: the body's `mouth` socket (7), or
    without one the middle of the front face of the part the body looks with; the check measures
