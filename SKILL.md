@@ -39,7 +39,9 @@ asks for little.
    game's four cameras into `out/play/`: a sheet per segment, the sweeps, and `measures.txt`
    with the check's lines and what the play measured (what is held in first person at each
    pitch, how near the eye it comes, how high the body lies in the bed, the parts through each
-   other, the highest point). It takes some minutes. **Look** at every sheet and read
+   other, the highest point). The spear and a snowball thrown are drawn a tenth of a second apart
+   through the wind-up and a thirtieth after the loose: look at the whole throw. It takes some
+   minutes. **Look** at every sheet and read
    `measures.txt`; say each sheet's code. Fix what is not what the person asked for, and play
    it again.
 6. **Hand back one file**: the body (under 2 MB; under 680 KB is better), the last `sheet.png`
@@ -143,6 +145,16 @@ The numbers are in `skin-profile.json`, written by the game from its own code; t
   first person draws, comes into the eye (`in-the-eye`).
 - **The idle breathes**: the part the body looks with stays still in it. A turn in it is told in
   a note.
+- **Joints bend as a person's** (section 5.6): elbows forward, knees back, a hand near its
+  forearm's line. To point an elbow out (a hand on the hip), turn the arm about its own length,
+  not the forearm backwards. The check warns of each (`joint-range`).
+- **Nothing snaps in a loop** (5.6): in the base clips a part's turn does not suddenly start, stop
+  or reverse, across the loop's end too. Ease the keys in and out, and give a fast motion time; a
+  quick gesture in the idle reads as a twitch (`speed-jump`).
+- **The throw goes up and over** (5.6): wound up at 0.5 s, the body turned toward the throwing
+  side, the throwing shoulder back (`throw-shoulder`). The spear leaves at the loose, and the arm
+  goes on with it: up, then forward over the shoulder at the height of the head, then down past
+  the carry. An arm that drops at the loose does not read as a throw (`throw-drop`).
 - **Names** matter only where section 3 of the rules says (`head`, `arm-r`, `foot-*`,
   `held_<item>`, ...). Do not rename parts to please the check.
 - **The game's own fields** on a part, all optional (section 3.1):

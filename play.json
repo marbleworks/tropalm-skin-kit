@@ -8,6 +8,7 @@
     "tropalm:water_bottle_clean": {"kind": "model", "hold": "grip", "what": "a drink"},
     "tropalm:bow": {"kind": "model", "hold": "grip", "what": "the bow, carried and drawn"},
     "tropalm:stone_spear": {"kind": "model", "hold": "grip", "what": "the spear, carried and wound up"},
+    "tropalm:snowball": {"kind": "model", "hold": "palm", "what": "a snowball, wound up and thrown"},
     "tropalm:fishing_rod": {"kind": "model", "hold": "grip", "what": "the rod, cast and reeled"},
     "tropalm:guitar": {"kind": "model", "hold": "grip", "what": "the guitar, played"}
   }

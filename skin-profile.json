@@ -1,6 +1,6 @@
 {
   "format": "skin-profile",
-  "version": 10,
+  "version": 11,
   "about": "What a game asks of a skin a person wears: written by the game from its own code (Tropalm.Headless `skin profile`), never by hand. Lengths in voxels, times in seconds, angles in degrees, pitch up positive. Every clip under clips is one the game plays by name: none is required, a skin without one does not do that motion and its check says so in a warning, and one \"with\" hand-r is played, and told missing, only on a skin that publishes it.",
   "game": "tropalm",
   "rulesDoc": "docs/rules/custom_skins.md",
@@ -926,6 +926,74 @@
       "standardLift": 28,
       "noteBelow": 20,
       "what": "how far each thigh's length turns out to the side of straight down over the clip, and forward, in degrees; the standard skin's, and under noteBelow either way a note says so"
+    },
+    "jointRange": {
+      "joints": [
+        {
+          "name": "elbow",
+          "part": "forearm-",
+          "way": 0,
+          "toward": "forward",
+          "widest": 82
+        },
+        {
+          "name": "knee",
+          "part": "shin-",
+          "way": 180,
+          "toward": "backward",
+          "widest": 0
+        },
+        {
+          "name": "wrist",
+          "part": "hand-",
+          "way": null,
+          "toward": "",
+          "widest": 95
+        }
+      ],
+      "minBend": 15,
+      "margin": 30,
+      "what": "each part named part plus a side (forearm-r) against the part it hangs on, at every tick of every clip but the look and the face (a hands clip or a one-shot over the carry, looking level): how far it turns off its parent's length against where it hangs at rest (the length: from the parent's pivot to the middle of its cells at four fifths of the furthest's distance or more), and which way, round that length from the parent's front (its -z); a bend of minBend or more more than widest plus margin off way is warned of, and for a joint with no way (a wrist) a bend more than widest plus margin"
+    },
+    "speedJump": {
+      "clips": [
+        "idle",
+        "walk",
+        "fall",
+        "sleep",
+        "lie",
+        "sidestep",
+        "idle_hold",
+        "walk_hold",
+        "fall_hold",
+        "sidestep_hold"
+      ],
+      "framesPerSecond": 60,
+      "times": 8,
+      "floor": 8,
+      "standard": {
+        "idle": 0.1,
+        "idle_hold": 0.1,
+        "walk": 219.3,
+        "walk_hold": 219.3,
+        "fall": 13.1,
+        "fall_hold": 13.1,
+        "sidestep": 195.4,
+        "sidestep_hold": 195.4,
+        "sleep": 0,
+        "lie": 0
+      },
+      "what": "each clip, a loop, at framesPerSecond evenly over it, the clip alone: each part's turn against the part it hangs on (the root against the world; a hanging part and what hangs under it left out) from one frame to the next, as a speed in degrees a second about an axis, and how far that speed changes from one frame to the next, across the loop's end too; a change past the standard skin's largest in the clip (standard) times times, and never under floor, is warned of"
+    },
+    "throw": {
+      "clip": "throw",
+      "after": 0.1,
+      "standardDrop": 0.9,
+      "dropMargin": 3,
+      "arm": "arm-r",
+      "standardShoulder": -30,
+      "shoulderWrongBy": 5,
+      "what": "the clip over the carry (a hands clip): how far the hand socket comes down from the loose (checks.drawnArrow.at, when the spear leaves) to after seconds later, warned of past standardDrop plus dropMargin; and the part arm hangs on, turned about up at the loose, in degrees to the body's left: the standard skin's standardShoulder, and turned more than shoulderWrongBy the other way is warned of"
     },
     "samePlane": {
       "stepsPerVoxel": 32,

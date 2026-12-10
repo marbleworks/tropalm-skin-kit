@@ -487,6 +487,30 @@ y -5 or below -8, or anything past a board's far face or the sides, each by more
 voxel. What hangs lying down too (`"when": "always"`, 3.3) is hung onto the bed by the game and
 left out, and so are the seats.
 
+### 5.6 Joints, speed and the throw
+
+**Elbows bend forward, knees back, and hands stay on the line of the forearm.** Each part named
+`forearm-*`, `shin-*` or `hand-*` is measured against the part it hangs on, at every tick of every
+clip but the look and the face: how far it turns off its parent's length, and which way. An elbow
+bent 15 degrees or more stays within 112 degrees of forward, so a hand on the hip (the elbow
+pointing out) is fine and an elbow bent backwards is not; a knee within 30 degrees of backward; a
+hand within 125 degrees of its forearm's line. To point an elbow out, turn the arm about its own
+length rather than bending the forearm the wrong way. The check warns of each (`joint-range`).
+
+**Nothing snaps in a loop.** In every base clip (`idle`, `walk`, `fall`, `sleep`, `lie`,
+`sidestep` and their `_hold`s), at 60 frames a second, a part's turn against the part it hangs on
+does not change speed suddenly from one frame to the next, across the loop's end too: start and
+stop a motion with eased keys, and give a fast motion time. An idle breathes; a quick gesture in
+it reads as a twitch. The check warns of a change past 8 times the standard skin's largest in the
+same clip, and past 8 degrees a second where the standard skin's is all but still (`speed-jump`).
+
+**The throw goes up and over.** The spear leaves the hand at the loose (0.5 s into `throw`): what
+follows is the arm going on with it. A tenth of a second after the loose the hand is still up,
+going forward over the shoulder at the height of the head, and only then comes down past the carry;
+an arm that drops at the loose does not read as a throw (`throw-drop`, a hand that has come down
+more than 3.9 voxels by then). Wound up, the body turns toward the throwing side, the throwing
+shoulder back (`throw-shoulder`, the part `arm-r` hangs on turned more than 5 degrees the other way).
+
 ## 6. Idle
 
 **`idle` breathes and does nothing else**: the body rises and settles over its four seconds and
@@ -566,8 +590,12 @@ while wearing your skin is kept for your skin alone (`AuthoredRosterStore.WearBo
      there is the order the screen draws them in; what is held out of first person's frame where
      the standard skin's is in it (`held-out-of-view`, 4); what is held, or what first person draws
      of the body, at the eye (`in-the-eye`, 4 and 7); lying in the air over the bed, through the
-     mattress, or past a board or the sides (`bed`, 5.5); and a seat hidden at rest that no clip
-     shows, so what it holds is drawn on no screen (`hidden-seat`, 3). The card wears the (i).
+     mattress, or past a board or the sides (`bed`, 5.5); a seat hidden at rest that no clip
+     shows, so what it holds is drawn on no screen (`hidden-seat`, 3); an elbow or a knee bent the
+     wrong way, or a hand turned off its forearm's line further than a hand goes (`joint-range`,
+     5.6); a part whose turn suddenly speeds up or stops in a base clip, across the loop's end too
+     (`speed-jump`, 5.6); and the throw's arm dropping as the spear leaves, or the throwing shoulder
+     coming forward in the wind-up (`throw-drop`, `throw-shoulder`, 5.6). The card wears the (i).
    - **Note**: the food off the mouth at the bite (7);
      the part the body looks with turning over
      the idle (6); a part that hangs from nothing, a `clear` naming no other part, and the cells
@@ -576,12 +604,21 @@ while wearing your skin is kept for your skin alone (`AuthoredRosterStore.WearBo
      person draws of the body in view; thighs the sidestep opens less than 20 degrees out to the
      side either way, where the standard skin's open 24 (5); and a value or a
      field of the game's own that was left out (3.1). These are for the maker to read, and mark
-     nothing, but one: the arrow on the string at full draw pointing more than 20 degrees off
-     where the body looks (5), which the card also lists, with the (i), and which way.
+     nothing, but two, which the card also lists, with the (i): the arrow on the string at full
+     draw pointing more than 20 degrees off where the body looks (5), and which way; and the
+     sidestep's thighs, how far the narrower one opens.
+   - **The card's lines**: one a kind of warning, each saying in plain words what a player sees
+     and naming what it is about: the motions missing or off in length, the things held that go
+     out of first person's view, the motions in which something comes into the eye, how the body
+     lies wrong in a bed (in the air, sunk in, past the bed), how many seats hide what they hold,
+     the motions in which a joint bends the wrong way or a part snaps, and a throw that drops or
+     turns the shoulder forward.
 
 4. **The kit's real play** (`play.py`, `python -I play.py <skin.json>`): the skin played through
    the game's real play with no game, moved as the game moves a body and drawn from the game's
-   four cameras, with what the play measured beside the pictures (`measures.txt`). It is held to
+   four cameras, with what the play measured beside the pictures (`measures.txt`); the spear and a
+   snowball thrown are drawn a tenth of a second apart through the wind-up and a thirtieth after the
+   loose, so the whole throw is on their sheets. It is held to
    the game's own motion frame by frame (`scripts/test.py`, "kit play parity"). A maker plays a
    skin through it, and looks at every sheet, before handing the skin in. What it does not show:
    the game's light, a wall pulling the camera in, knockback and collisions, the forearms the game

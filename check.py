@@ -181,6 +181,9 @@ class Rules:
         self.bed = dict(profile["checks"]["bed"])
         self.bed_slack = self.bed["slack"]
         self.sidestep = dict(profile["checks"]["sidestep"])
+        self.joints = dict(profile["checks"]["jointRange"])
+        self.speed = dict(profile["checks"]["speedJump"])
+        self.throw = dict(profile["checks"]["throw"])
         self.room_samples = 32
         # The draw's stance (FigureRig.StanceShare, StanceTurnDeg, MaxStanceRaiseDeg).
         self.stance_clip = "draw"
@@ -1269,7 +1272,7 @@ def held_rules(body: Body, items: Mapping[str, CuboidyModel], findings: List[Dic
         measured.append({"kind": kind["name"], "holder": holder, "standing": [round4(s) for s in seen["standing"]],
                          "walking": [round4(s) for s in seen["walking"]]})
         standard = rules.standard_held[kind["name"]]
-        lost = {s: [p for p, share in zip(rules.look_pitches, seen[s]) if p in standard[s] and share < rules.seen_share]
+        lost = {s: [p for p, share in zip(rules.look_pitches, seen[s]) if p in standard[s] and round4(share) < rules.seen_share]
                 for s in seen}
         if lost["standing"] or lost["walking"]:
             where = "; ".join(f"{s} looking {_pitch_list(lost[s])}" for s in ("standing", "walking") if lost[s])
@@ -1491,6 +1494,300 @@ def sidestep_note(body: Body, notes: List[str]) -> Optional[Dict]:
                      f"{number(s['standardOpen'], 0)} each way, the knee lifted {number(s['standardLift'], 0)}, "
                      "so walking sideways this skin's legs barely part")
     return measured
+
+
+# --- joints, speed and the throw (rules 5.6) --------------------------------------------------
+
+
+def _qmul(a, b) -> Tuple[float, float, float, float]:
+    """Two turns as quaternions (x, y, z, w), `b` first."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by,
+            aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz)
+
+
+def _qconj(a) -> Tuple[float, float, float, float]:
+    return (-a[0], -a[1], -a[2], a[3])
+
+
+def _q(frame) -> Tuple[float, float, float, float]:
+    q = frame.quat
+    return (q.x, q.y, q.z, q.w)
+
+
+def _qturn(q) -> Tuple[float, ...]:
+    x, y, z, w = q
+    return (1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+            2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+            2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y))
+
+
+def _unit(v) -> Optional[Tuple[float, float, float]]:
+    n = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    return None if n < 1e-9 else (v[0] / n, v[1] / n, v[2] / n)
+
+
+def _dot(a, b) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a, b) -> Tuple[float, float, float]:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _length_of(body: Body, part: str) -> Optional[Tuple[float, float, float]]:
+    """Which way a part runs from its pivot, in its own turned space: to the middle of its cells
+    furthest from the pivot (those at four fifths of the furthest's distance or more), each cell
+    scaled as the part is drawn; None for a part with no cells there."""
+    rp = body.model.project.parts.get(part)
+    placed = body.placement({}, part)
+    if rp is None or placed is None:
+        return None
+    pv, sc = placed.pivot, placed.scale
+    ds = [((c.x - pv.x) * sc.x, (c.y - pv.y) * sc.y, (c.z - pv.z) * sc.z) for c in _cells(rp.part)]
+    if not ds:
+        return None
+    far = max(math.sqrt(_dot(d, d)) for d in ds)
+    ends = [d for d in ds if math.sqrt(_dot(d, d)) >= 0.8 * far]
+    return _unit((sum(d[0] for d in ends), sum(d[1] for d in ends), sum(d[2] for d in ends)))
+
+
+def _bend(rest, world, parent: str, part: str, along) -> Tuple[float, Optional[float]]:
+    """How far `part` turns off `along` (its parent's length, in the parent's space) against where it
+    hangs at rest, in degrees, and which way, in degrees round `along` from the parent's front (its
+    -z), or None where the parent runs along its front."""
+    at_rest = _qmul(_qconj(_q(rest[parent])), _q(rest[part]))
+    now = _qmul(_qconj(_q(world[parent])), _q(world[part]))
+    a = _apply(_qturn(_qmul(now, _qconj(at_rest))), along)
+    bend = degrees(math.acos(max(-1.0, min(1.0, _dot(a, along)))))
+    front = (0.0, 0.0, -1.0)
+    f = _unit(tuple(front[i] - _dot(front, along) * along[i] for i in range(3)))
+    if f is None or math.sqrt(1 - min(1.0, _dot(front, along) ** 2)) < 0.5:
+        return bend, None
+    s = _cross(along, f)
+    perp = tuple(a[i] - _dot(a, along) * along[i] for i in range(3))
+    return bend, degrees(math.atan2(_dot(perp, s), _dot(perp, f)))
+
+
+def _off(way: float, toward: float) -> float:
+    """How many degrees `way` is from `toward`, round the circle."""
+    return abs(((way - toward) % 360.0 + 540.0) % 360.0 - 180.0)
+
+
+def _joint_clips(body: Body) -> List[Tuple[str, str]]:
+    """Every clip the game plays that the skin has, with its layer, but the look and the face."""
+    return [(name, c["layer"]) for name, c in body.rules.clips.items()
+            if c["layer"] not in ("look", "face") and body.has(name)]
+
+
+def _joint_pose(body: Body, clip: str, layer: str, at: float) -> Dict[str, Pose]:
+    if layer in ("base", "crouch"):
+        return body.sample(clip, at) or {}
+    return body.pose_of(body.playable("idle" + HOLD_SUFFIX), 0.0, clip, at, 0.0, hands=(layer == "hands"))
+
+
+def joint_rule(body: Body, findings: List[Dict]) -> List[Dict]:
+    """Elbows, knees and wrists (rules 5.6): each forearm-, shin- and hand- part against the part it
+    hangs on, at every tick of every clip but the look and the face (a hands clip or a one-shot
+    over the carry): an elbow or a knee bent the way the standard skin's never bend, a hand turned
+    further off its forearm's line than a hand goes. A warning per part and clip, at its deepest."""
+    rules = body.rules
+    j = rules.joints
+    parents = dict(body.parts)
+    joints = []
+    for joint in j["joints"]:
+        for side in ("r", "l"):
+            part = joint["part"] + side
+            parent = parents.get(part)
+            if part not in parents or parent is None:
+                continue
+            along = _length_of(body, parent)
+            if along is not None:
+                joints.append((joint, part, parent, along))
+    if not joints:
+        return []
+    rest = body.model.world_transforms({})
+    deepest = {part: 0.0 for _, part, _, _ in joints}
+    widest = {part: 0.0 for _, part, _, _ in joints}
+    for clip, layer in _joint_clips(body):
+        animation = body.model.clips[clip]
+        ticks = max(1, int(round(animation.duration * rules.hz)))
+        worst: Dict[str, Tuple[float, float, float]] = {}
+        for k in range(ticks + 1):
+            at = min(animation.duration, k / rules.hz)
+            world = body.model.world_transforms(_joint_pose(body, clip, layer, at))
+            for joint, part, parent, along in joints:
+                if part not in world or parent not in world:
+                    continue
+                bend, way = _bend(rest, world, parent, part, along)
+                bend = round4(bend)
+                deepest[part] = max(deepest[part], bend)
+                if joint["way"] is None:
+                    bad = bend > joint["widest"] + j["margin"]
+                    off = 0.0
+                else:
+                    off = 0.0 if way is None else round4(_off(way, joint["way"]))
+                    if bend >= j["minBend"]:
+                        widest[part] = max(widest[part], off)
+                    bad = way is not None and bend >= j["minBend"] and off > joint["widest"] + j["margin"]
+                if bad and (part not in worst or bend > worst[part][0]):
+                    worst[part] = (bend, off, at)
+        for joint, part, parent, _ in joints:
+            if part not in worst:
+                continue
+            bend, off, at = worst[part]
+            bar = number(joint["widest"] + j["margin"], 0)
+            if joint["way"] is None:
+                findings.append(finding(
+                    "warning", "joint-range", part, clip, at,
+                    f"{part} turns {number(bend, 0)} degrees off the line of {parent}, the {joint['name']} bent further "
+                    "than one bends",
+                    f"a {joint['name']} within {bar} degrees of the line of {parent}",
+                    f"bend {part} less against {parent} in \"{clip}\"", "5.6", rules))
+                continue
+            toward = joint["toward"]
+            words = "the wrong way" if off >= 135 else "partly the wrong way" if off > 90 else "to the side"
+            findings.append(finding(
+                "warning", "joint-range", part, clip, at,
+                f"{part} is bent {number(bend, 0)} degrees at the {joint['name']}, {number(off, 0)} degrees off the way "
+                f"the standard skin's {joint['name']}s bend ({toward}): {words}",
+                f"a {joint['name']} bent {number(j['minBend'], 0)} degrees or more bends within {bar} degrees of {toward}",
+                f"bend {part} {toward} against {parent} in \"{clip}\"; to point the {joint['name']} out, as a hand on "
+                f"the hip does, turn {parent} about its own length", "5.6", rules))
+    return [{"part": part, "deepest": round4(deepest[part]), "widest": round4(widest[part])}
+            for _, part, _, _ in joints]
+
+
+def speed_rule(body: Body, findings: List[Dict]) -> List[Dict]:
+    """How suddenly a part's turn speeds up or slows (rules 5.6): over every base clip, a loop, at the
+    profile's frames a second, the turn of each part against the part it hangs on from one frame to
+    the next, and how much that turn's speed changes from one frame to the next, across the loop's
+    end too; a warning per clip where a part's change is past the bar, the standard skin's largest
+    in that clip times the profile's times, and never under its floor."""
+    rules = body.rules
+    s = rules.speed
+    parents = dict(body.parts)
+    children, _, known = body._index()
+    hung = body._subtrees(children, known, [part for part, _, _ in body.extensions()[3]])
+    out = []
+    for clip in s["clips"]:
+        animation = body.model.clips.get(clip)
+        if animation is None:
+            continue
+        n = max(1, int(round(animation.duration * s["framesPerSecond"])))
+        dt = animation.duration / n
+        turns: Dict[str, List[Tuple[float, float, float, float]]] = {}
+        for i in range(n):
+            world = body.model.world_transforms(body.sample(clip, animation.duration * i / n) or {})
+            for part, parent in body.parts:
+                if part in hung or part not in world:
+                    continue
+                q = _q(world[part])
+                if parent is not None and parent in world:
+                    q = _qmul(_qconj(_q(world[parent])), q)
+                turns.setdefault(part, []).append(q)
+        worst = None
+        over = []
+        bar = max(s["times"] * s["standard"].get(clip, 0.0), s["floor"])
+        for part, _ in body.parts:
+            qs = turns.get(part)
+            if not qs or len(qs) < n:
+                continue
+            spin = []
+            for i in range(n):
+                d = _qmul(qs[(i + 1) % n], _qconj(qs[i]))
+                if d[3] < 0:
+                    d = (-d[0], -d[1], -d[2], -d[3])
+                v = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+                angle = degrees(2 * math.atan2(v, d[3])) / dt
+                spin.append((0.0, 0.0, 0.0) if v < 1e-12 else (d[0] / v * angle, d[1] / v * angle, d[2] / v * angle))
+            best = None
+            for i in range(n):
+                a, b = spin[i], spin[(i + 1) % n]
+                jump = round4(math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 + (b[2] - a[2]) ** 2))
+                if best is None or jump > best[0]:
+                    best = (jump, i + 1, math.sqrt(_dot(a, a)), math.sqrt(_dot(b, b)))
+            if best is None:
+                continue
+            if best[0] > bar:
+                over.append(part)
+            if worst is None or best[0] > worst[1]:
+                worst = (part, best[0], best[1], best[2], best[3])
+        if worst is None:
+            continue
+        part, jump, at, before, after = worst
+        time = animation.duration * at / n
+        out.append({"clip": clip, "part": part, "time": round4(time), "jump": round4(jump)})
+        if not over:
+            continue
+        others = [p for p in over if p != part]
+        seam = at == n
+        where = ", across the loop's end" if seam else ""
+        also = "; also " + ", ".join(others) if others else ""
+        findings.append(finding(
+            "warning", "speed-jump", part, clip, time,
+            f"{part} turns {number(before, 0)} degrees a second, then {number(after, 0)} a frame later "
+            f"({number(s['framesPerSecond'], 0)} frames a second){where}: its speed changes by {number(jump, 0)} from "
+            f"one frame to the next, a sudden start, stop or snap{also}",
+            f"a change of at most {number(bar, 0)} degrees a second from one frame to the next (the standard skin's "
+            f"largest in this clip times {number(s['times'], 0)}, and {number(s['floor'], 0)} at the least)",
+            (f"make the last key of {part} in \"{clip}\" its first, and ease the keys into and out of it" if seam
+             else f"ease the keys of {part} in \"{clip}\" (in and out), or spread its turn over more time"),
+            "5.6", rules))
+    return out
+
+
+def throw_rule(body: Body, findings: List[Dict]) -> Optional[Dict]:
+    """The throw (rules 5.6), over the carry: how far the hand comes down in the moment after the
+    spear leaves (at the loose), against the standard skin's, which goes on up and over; and which
+    way the part the throwing arm hangs on is turned at the loose, where the standard skin's turns the
+    throwing shoulder back."""
+    rules = body.rules
+    t = rules.throw
+    animation = body.model.clips.get(t["clip"])
+    if animation is None:
+        return None
+    base = body.playable("idle" + HOLD_SUFFIX)
+    loose = rules.full_draw
+    after = min(animation.duration, loose + t["after"])
+
+    def pose(at: float) -> Dict[str, Pose]:
+        return body.pose_of(base, 0.0, t["clip"], at, 0.0, hands=True)
+    first = body.model.published_socket_frame(rules.hand, pose(loose))
+    then = body.model.published_socket_frame(rules.hand, pose(after))
+    drop = None if first is None or then is None else round4(first.pos[1] - then.pos[1])
+    parents = dict(body.parts)
+    shoulder = parents.get(t["arm"])
+    turned = None
+    if shoulder is not None:
+        world = body.model.world_transforms(pose(loose))
+        if shoulder in world:
+            m = _qturn(_q(world[shoulder]))
+            turned = round4(degrees(math.atan2(m[2], m[8])))
+    if drop is not None and drop > t["standardDrop"] + t["dropMargin"]:
+        findings.append(finding(
+            "warning", "throw-drop", rules.hand, t["clip"], after,
+            f"{number(t['after'], 2)} s after the spear leaves (at {number(loose, 2)} s), the hand has come down "
+            f"{number(drop, 1)} voxels from where it let go: the arm drops as the spear leaves, and it does not "
+            "read as a throw",
+            f"at most {number(t['standardDrop'] + t['dropMargin'], 1)} (the standard skin's {number(t['standardDrop'], 1)}, "
+            "its hand going on up and over, forward over the shoulder at the height of the head, before it comes down)",
+            f"in \"{t['clip']}\", after {number(loose, 2)} s take the arm on back a little, then forward over the "
+            "shoulder with the elbow opening, the hand at the height of the head, and only then down past the carry; "
+            "ease it in, then out", "5.6", rules))
+    if turned is not None and turned * (1 if t["standardShoulder"] > 0 else -1) < -t["shoulderWrongBy"]:
+        findings.append(finding(
+            "warning", "throw-shoulder", shoulder, t["clip"], loose,
+            f"wound up, {shoulder} is turned {number(abs(turned), 0)} degrees to the "
+            f"{'left' if turned > 0 else 'right'}: the throwing shoulder comes forward as the arm goes back",
+            f"turned toward the throwing side, the throwing shoulder back (the standard skin's "
+            f"{number(abs(t['standardShoulder']), 0)} to the {'left' if t['standardShoulder'] > 0 else 'right'})",
+            f"in \"{t['clip']}\", turn {shoulder} the other way as the arm winds up, and back as it throws",
+            "5.6", rules))
+    return {"drop": drop, "shoulder": turned}
 
 
 # --- the rules, one each -------------------------------------------------------------------
@@ -1870,21 +2167,75 @@ def same_plane_rule(body: Body, into: List[Dict]) -> None:
             "while the other shows", "5.4", rules))
 
 
-def phrases_of(findings: List[Dict]) -> List[Dict]:
-    def key(name: str) -> str:
-        return "ui.agents.skin_check." + name
+def _key(name: str) -> str:
+    return "ui.agents.skin_check." + name
 
+
+def _distinct(values) -> List[str]:
+    out: List[str] = []
+    for v in values:
+        if v not in out:
+            out.append(v)
+    return out
+
+
+def phrases_of(findings: List[Dict], rules: Rules, held: Sequence[Mapping], eyes: Sequence[Mapping],
+               bed: Optional[Mapping], seats: Sequence[str]) -> List[Dict]:
+    """The card's lines, one per kind of warning, each named from what was measured: the things held
+    that go out of view, the clips in which something comes into the eye, the ways the body lies
+    wrong in a bed, how many seats are hidden."""
     def clip_keys(rule: str) -> List[str]:
-        return ["ui.agents.skin_check.clip." + f["clip"] for f in findings if f["rule"] == rule]
+        return [_key("clip." + f["clip"]) for f in findings if f["rule"] == rule]
     out = []
     for rule, name, severity in (("missing-clip", "missing_clips", "warning"), ("clip-length", "clip_length", "warning")):
         args = clip_keys(rule)
         if args:
-            out.append({"severity": severity, "key": key(name), "args": args})
+            out.append({"severity": severity, "key": _key(name), "args": args})
     planes = sum(1 for f in findings if f["rule"] == "same-plane")
     if planes:
-        out.append({"severity": "warning", "key": key("same_plane"), "args": [number(planes, 0)]})
+        out.append({"severity": "warning", "key": _key("same_plane"), "args": [number(planes, 0)]})
+    items = {k["name"]: k["item"] for k in rules.held_kinds}
+
+    def lost(sight: Mapping) -> bool:
+        standard = rules.standard_held[sight["kind"]]
+        return any(p in standard[s] and share < rules.seen_share
+                   for s in ("standing", "walking") for p, share in zip(rules.look_pitches, sight[s]))
+    things = _distinct(_key("held." + items[h["kind"]].split(":", 1)[-1]) for h in held if lost(h))
+    if things:
+        out.append({"severity": "warning", "key": _key("held_out_of_view"), "args": things})
+    # A carry of the skin's own for one item (hold_<item>) is no clip the card names: it is the standing carry.
+    clips = _distinct(_key("clip." + (e["clip"] if e["clip"] in rules.clips else "idle" + HOLD_SUFFIX)) for e in eyes)
+    if clips:
+        out.append({"severity": "warning", "key": _key("in_the_eye"), "args": clips})
+    if bed is not None:
+        b, slack = rules.bed, rules.bed_slack
+        ways = []
+        if bed["highestLowest"] > b["top"] + slack:
+            ways.append(_key("bed.air"))
+        if bed["lowest"] < b["under"] - slack:
+            ways.append(_key("bed.under"))
+        if (bed["z"][1] > b["head"] + slack or bed["z"][0] < b["foot"] - slack
+                or bed["x"][1] > b["side"] + slack or -bed["x"][0] > b["side"] + slack):
+            ways.append(_key("bed.out"))
+        if ways:
+            out.append({"severity": "warning", "key": _key("bed"), "args": ways})
+    if seats:
+        out.append({"severity": "warning", "key": _key("hidden_seat"), "args": [number(len(seats), 0)]})
+    for rule, name in (("joint-range", "joint_range"), ("speed-jump", "speed_jump")):
+        clips = _distinct(_key("clip." + f["clip"]) for f in findings if f["rule"] == rule)
+        if clips:
+            out.append({"severity": "warning", "key": _key(name), "args": clips})
+    for rule, name in (("throw-drop", "throw_drop"), ("throw-shoulder", "throw_shoulder")):
+        if any(f["rule"] == rule for f in findings):
+            out.append({"severity": "warning", "key": _key(name), "args": []})
     return out
+
+
+def sidestep_phrase(rules: Rules, spread: Optional[Mapping]) -> Optional[Dict]:
+    """The sidestep's note on the card: how far the narrower thigh opens, in degrees."""
+    if spread is None or min(spread["right"], spread["left"]) >= rules.sidestep["noteBelow"]:
+        return None
+    return {"severity": "note", "key": _key("sidestep"), "args": [number(min(spread["right"], spread["left"]), 0)]}
 
 
 
@@ -2195,6 +2546,9 @@ def check(model: CuboidyModel, rules: Rules, name: str, items: Optional[Mapping[
                 "bed": None,
                 "hiddenSeats": [],
                 "sidestep": None,
+                "joints": [],
+                "speedJumps": [],
+                "throw": None,
             },
         }
     # The hand as the game holds by it: a published socket whose part declares no such socket is no
@@ -2223,15 +2577,21 @@ def check(model: CuboidyModel, rules: Rules, name: str, items: Optional[Mapping[
     seats = hidden_seats(body, findings)
     idle = idle_rule(body, notes)
     sidestep = sidestep_note(body, notes)
+    joints = joint_rule(body, findings)
+    speeds = speed_rule(body, findings)
+    thrown = throw_rule(body, findings) if hand else None
     arrow = drawn_arrow(body)
     arrow_off = arrow is not None and arrow["off"] > rules.arrow_max_off
     if arrow_off:
         notes.append(arrow_note(body, arrow))
     findings.sort(key=lambda f: 0 if f["severity"] == "fault" else 1)
-    phrases = phrases_of(findings)
+    phrases = phrases_of(findings, rules, held, eyes, bed, seats)
     if arrow_off:
         phrases.append({"severity": "note", "key": "ui.agents.skin_check.drawn_arrow_" + arrow_toward(arrow),
                         "args": [number(arrow["off"], 0)]})
+    narrow = sidestep_phrase(rules, sidestep)
+    if narrow is not None:
+        phrases.append(narrow)
     sights = carry_across_the_look(body)
     return {
         "format": "skin-check",
@@ -2260,6 +2620,9 @@ def check(model: CuboidyModel, rules: Rules, name: str, items: Optional[Mapping[
             "bed": bed,
             "hiddenSeats": seats,
             "sidestep": sidestep,
+            "joints": joints,
+            "speedJumps": speeds,
+            "throw": thrown,
         },
     }
 

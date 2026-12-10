@@ -1683,6 +1683,8 @@ class Segment(NamedTuple):
     what: str
     lines: List[str]
     frames: int
+    # The moments its sheet shows, in seconds after the settle, or None for --moments evenly.
+    moments: Optional[Tuple[float, ...]] = None
 
 
 class Timeline:
@@ -1706,13 +1708,13 @@ class Timeline:
     def say(self, *lines: str) -> None:
         self.lines.extend(lines)
 
-    def segment(self, name: str, what: str, build) -> None:
+    def segment(self, name: str, what: str, build, moments: Optional[Tuple[float, ...]] = None) -> None:
         self.lines, self.frames = [], 0
         self.say("at 0 0 0", "velocity 0 0", "look 0 0", "grounded yes", "holding none", "crouch no",
                  "lie no", "hands none")
         self.run(0.6)
         build(self)
-        self.segments.append(Segment(name, what, self.lines, self.frames))
+        self.segments.append(Segment(name, what, self.lines, self.frames, moments))
 
     def ballistic(self, vx: float, vz: float, rise: float, land: float, ground: float = 0.0) -> None:
         """A leap by the person's numbers: up at `rise` blocks a second, pulled down by gravity, until
@@ -1852,15 +1854,17 @@ def timeline(game: Game) -> List[Segment]:
         x.say("hands none")
         x.run(0.6)
 
-    def spear(x):
-        x.say("holding tropalm:stone_spear")
-        x.run(0.6)
-        x.say("hands throw power 1")
-        x.run(1.2)
-        x.say("hands throw power 1 loosed")
-        x.run(0.6)
-        x.say("hands none")
-        x.run(0.6)
+    def throw(item):
+        def build(x):
+            x.say(f"holding {item}")
+            x.run(THROW_HELD)
+            x.say("hands throw power 1")
+            x.run(THROW_LOOSE - THROW_HELD)
+            x.say("hands throw power 1 loosed")
+            x.run(0.6)
+            x.say("hands none")
+            x.run(0.4)
+        return build
 
     def guitar(x):
         x.say("holding tropalm:guitar")
@@ -1908,7 +1912,9 @@ def timeline(game: Game) -> List[Segment]:
     t.segment("eat", "eating", once_with("tropalm:cooked_meat", ["eat"], 1.7))
     t.segment("drink", "drinking from a bottle", once_with("tropalm:water_bottle_clean", ["drink"], 1.7))
     t.segment("bow", "the bow carried, drawn to full, loosed", bow)
-    t.segment("spear", "the spear carried, wound up, thrown", spear)
+    t.segment("spear", "the spear carried, wound up and thrown: the wind-up a tenth of a second apart, the throw a "
+              "thirtieth after the loose", throw("tropalm:stone_spear"), THROW_MOMENTS)
+    t.segment("snowball", "a snowball wound up and thrown, as the spear", throw("tropalm:snowball"), THROW_MOMENTS)
     t.segment("guitar", "the guitar played, four notes", guitar)
     t.segment("emotes", "wave, clap, cheer", emotes)
     t.segment("bed", "lying in a bed, where the game lays a body", bed)
@@ -1916,6 +1922,14 @@ def timeline(game: Game) -> List[Segment]:
 
 
 SWEEP_PITCHES = [-89.99, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 89.99]
+
+# The throw's segments (the owner, 2026-12-10: the throw looked wrong on every new skin, and the
+# makers should be made to look at it): carried, then wound up from THROW_HELD, loosed at THROW_LOOSE
+# (seconds after the settle), and drawn at every tenth of a second of the wind-up and at the frames
+# after the loose where the arm goes over and down, so the whole motion is on the sheet.
+THROW_HELD, THROW_LOOSE = 0.6, 1.2
+THROW_MOMENTS = (0.3,) + tuple(round(THROW_HELD + 0.1 * i, 4) for i in range(6)) \
+    + tuple(round(THROW_LOOSE + f / 60.0, 4) for f in (2, 4, 6, 8, 10, 12, 15, 18, 24, 30))
 
 SWEEP_HELD = [
     ("nothing", None, None),
@@ -2319,7 +2333,7 @@ class Measures:
     held comes and how high the body lies; per sweep the share of what is held first person shows."""
 
     CEILING = 32.0  # two blocks
-    EYE_SEGMENTS = ("eat", "drink", "bow", "spear", "place-block", "attack", "walk-holding")
+    EYE_SEGMENTS = ("eat", "drink", "bow", "spear", "snowball", "place-block", "attack", "walk-holding")
 
     def __init__(self, game: Game, skin: Skin, items_folder: str):
         self.game, self.skin = game, skin
@@ -2505,7 +2519,8 @@ def play(skin_path: str, out_dir: str, rules: check.Rules, only: Optional[List[s
         lines = [line.split() for line in ["rate 60"] + seg.lines]
         settle_frames = int(round(0.6 * Timeline.RATE))
         total = seg.frames - settle_frames
-        wanted = {settle_frames - 1 + max(1, round(total * (i + 1) / moments)) for i in range(moments)}
+        wanted = ({settle_frames - 1 + max(1, round(at * Timeline.RATE)) for at in seg.moments} if seg.moments
+                  else {settle_frames - 1 + max(1, round(total * (i + 1) / moments)) for i in range(moments)})
         shots: List[Shot] = []
         start = settle_frames / Timeline.RATE
         scene = (seg.name == "fall", seg.name == "step-up", seg.name == "bed")
