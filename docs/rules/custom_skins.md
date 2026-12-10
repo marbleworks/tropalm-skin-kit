@@ -18,9 +18,9 @@ make the skin from it, and load that.
 
 The copy is the standard skin as it is seen: the hair, outfit, shoes and face it wears and the
 colours chosen for it are parts of the file, their cells still marked with their regions
-(section 8). A skin made from it draws its own hair, clothes and face, so the game hangs none of
-its own on it (section 3); its colours are chosen as before. A skin somebody brought is copied
-exactly as it was loaded.
+(section 8). A skin made from it draws its own hair and face, so the game hangs none of its own
+on it (section 3), and wears the clothes it was made in, as every skin does (section 8); its
+colours are chosen as before. A skin somebody brought is copied exactly as it was loaded.
 
 ## 1. The file
 
@@ -77,10 +77,9 @@ looks at part names.
 |---|---|
 | `head` | **A person's hair is hung on it** unless the body has a part named `hair...`; **a face is drawn on it** if its cells carry `skin` and the body declares no `eyes`. A skin with no `look` clip has it pitched with the look, and it is then that skin's head (5.2) |
 | `foot-r`, `foot-l` | **Footsteps**, on a skin that gives no part a `stepAt` (3.1): the walk puts the right down at the start of its stride and the left halfway, and the step sounds from the ground under that foot (`FigureRig.DefaultSteps`). Each one the body has sounds |
-| `torso`, `hips`, `arm-*`, `forearm-*`, `thigh-*`, `shin-*`, `foot-*` | **Clothes** hang on these, unless the body dresses itself (an `outfit` region, section 8) |
 | `arm-r` | **The game turns it with the look** while the body stands, walks or falls, if `hand-r` hangs under it and the body's look clips move nothing from `hand-r`'s part up (`FigureRig.TurnsArmWithLook`), as the person's. A held block raised before the eye in first person and a blow's flinch turn it on any skin |
 | `held_<item>` | A **seat**: where that item is hung instead of the hand (`held_bow`, `held_guitar`; `HeldItemRoute.SeatOf`). Under a part a hand socket is on, it holds the item whenever it is held; anywhere else, only while a clip that plays, draws or carries the item plays (`play`, `draw`, `hold_<item>`), and that clip puts the seat where the hand holding the item is |
-| `hair...`, `outfit...` | The body's own hair and outfit sets; the game then hangs none of its own |
+| `hair...`, `outfit...` | The body's own hair and outfit sets, which the look editor's Hair and Outfit tabs then choose between; the game hangs no hair of its own on such a body |
 
 **A seat is shown while its part is shown.** What a seat holds hangs on the seat's own place (its
 pivot and its turn), and the game draws it only while the pose draws that part. A seat that is
@@ -511,6 +510,9 @@ an arm that drops at the loose does not read as a throw (`throw-drop`, a hand th
 more than 3.9 voxels by then). Wound up, the body turns toward the throwing side, the throwing
 shoulder back (`throw-shoulder`, the part `arm-r` hangs on turned more than 5 degrees the other way).
 
+**These are warnings: none stops a skin.** Where what the check finds is what the skin means -- a bird's
+knee that bends the other way, a foot that taps in the idle -- keep the motion and the warning.
+
 ## 6. Idle
 
 **`idle` breathes and does nothing else**: the body rises and settles over its four seconds and
@@ -555,8 +557,16 @@ Cells (or whole parts) marked with a region take the person's chosen colour (Cub
 |---|---|---|
 | `skin` | skin tone (the colour on the look editor's Skin tone tab) | on `head`, makes it a bare head the game draws a face on |
 | `hair` | hair | |
-| `outfit` (and `bottoms`) | outfit | **the body dresses itself**: no outfit and no shoes are hung on it (`WardrobeRegistry.DressesItself`) |
+| `outfit` (and `bottoms`) | outfit (and bottoms) | |
 | `eyes` | eye colour | **the body draws its own face**: no eyes, mouth or cheeks are drawn on it (`WardrobeRegistry.DrawsOwnFace`) |
+
+**A skin wears the clothes you made it in.** The game's outfits and shoes, chosen on the look
+editor's Outfit and Shoes tabs, are put on the standard skin alone, whatever a skin's parts are
+called and whichever regions it marks; on any other skin those tabs say that only the standard
+skin changes outfits and shoes (`WardrobeRegistry.StandardBody`). So `outfit` and `bottoms` do
+nothing but let a person choose that colour: mark them where you want the colour of the clothes
+to be chosen, and leave them out to keep your colours, and nothing is put on over them either
+way.
 
 The region `skin` is the bare skin's colour, the skin tone. It keeps that name, which files
 already made carry, though the whole file is now called a skin too.
