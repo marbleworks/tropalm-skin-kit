@@ -29,4 +29,5 @@ Copyright (c) 2026 Marble. The programs (`check.py`, `run.py`, `play.py`) are un
 rules, the instructions, the profile and the items are under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode): share and change them as you
 like, giving credit, for example "Tropalm skin kit by Marble, CC BY 4.0". `vendor/` is Cuboidy's,
-under its own MIT License. The whole of it is in [LICENSE](LICENSE).
+under its own MIT License. The Tropalm mark (section 10 of the rules) is under none of these: it may
+be hidden in skins made for Tropalm, as that section says. The whole of it is in [LICENSE](LICENSE).

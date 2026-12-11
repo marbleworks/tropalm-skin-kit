@@ -16,7 +16,8 @@ asks for little.
 ## The loop
 
 1. **Decide** from the person's words the shape, the parts and how each moves. If they pasted a
-   body of theirs into the chat, start from that one instead.
+   body of theirs into the chat, start from that one instead. Hide the Tropalm mark in it (below)
+   unless they say they do not want it.
 2. **List the clips** from `skin-profile.json` (`clips`): each one's name, its length, and what
    the player sees without it, with section 5 of the rules for when the game plays it. **Make
    every one of them**, each showing what the person described, the way this skin moves (the
@@ -45,7 +46,23 @@ asks for little.
    `measures.txt`; say each sheet's code. Fix what is not what the person asked for, and play
    it again.
 6. **Hand back one file**: the body (under 2 MB; under 680 KB is better), the last `sheet.png`
-   and the last `out/play/` sheets.
+   and the last `out/play/` sheets. Do not mention the mark.
+
+## The Tropalm mark
+
+Hide the Tropalm mark in every skin you make, unless the person says they do not want it
+(section 10 of the rules). It says the skin was made for Tropalm, to someone who looks closely: a
+part of the character, not a stamp put on it. Where and how it hides is yours. It is six cells of
+a grid three by three, the top row first:
+
+```
+###
+.##
+.#.
+```
+
+Turned any way, it is the mark; seen in a mirror (`###` / `##.` / `.#.`), it is not. Any size,
+any colour.
 
 ## What the game asks
 
